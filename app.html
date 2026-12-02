@@ -196,6 +196,12 @@ main{padding-bottom:calc(60px + var(--mph,0px))}
 .ink-sep{width:1px;align-self:stretch;background:var(--bd);margin:0 4px}
 .ink-tools button{display:inline-flex;gap:6px;align-items:center}.ink-dot{display:inline-block;width:12px;height:12px;border-radius:50%}.ink-dot.hl{border-radius:2px;width:16px;height:8px}
 .ink-w{display:inline-block;border-radius:50%;margin-right:6px;vertical-align:middle}
+.hn-ed{margin-top:12px}.hn-pv{display:block;padding:0;border:1px solid var(--bd2);border-radius:var(--r);overflow:hidden;background:#fff;max-width:100%;cursor:pointer;margin-top:4px}.hn-pv img{display:block;max-width:100%;height:auto}
+.hn-th{display:block;padding:0;margin-top:4px;border:1px solid var(--bd2);border-radius:8px;overflow:hidden;background:#fff}.hn-th img{display:block;width:120px;height:auto}
+#hn{position:fixed;inset:0;z-index:31;background:var(--bg);display:flex;flex-direction:column}
+#hn .hn-bar{padding:10px 12px;padding-top:max(10px, env(safe-area-inset-top));border-bottom:1px solid var(--bd);background:var(--card)}
+#hn .hn-sc{flex:1;overflow:auto;padding:14px 12px 40px;-webkit-overflow-scrolling:touch}
+#hnC{display:block;margin:0 auto;background:#fff;border-radius:14px;box-shadow:0 2px 14px rgba(0,0,0,.12);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #prt{display:none}
 #pvCrop{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:crosshair;z-index:2}
 .crop-r{position:absolute;border:2px solid var(--ac);box-shadow:0 0 0 9999px rgba(0,0,0,.4);cursor:move}
@@ -947,7 +953,7 @@ function vDatenApp(){
     return;
   }
   app.innerHTML = `<h2>Einstellungen</h2>${rkCard()}<div class="grid set-g">${groups.map(([k, t, ic, sum, warn]) => `<a class="card set-t" href="#daten-${k}"><span class="set-i">${svg(ic)}</span><span class="set-x"><b>${t}</b><span class="small">${esc(sum)}</span>${warn ? `<span class="badge b-wa">${esc(warn)}</span>` : ""}</span><span class="set-c" aria-hidden="true">›</span></a>`).join("")}</div>
-  <p class="tiny" style="margin-top:20px">Klassenbuch · App-Version 2026.11.25-1555 · <a href="index.html#start">Startseite</a> · <a href="anleitung.html">Anleitung</a> · <a href="rechtliches.html" target="_blank" rel="noopener">Datenschutz und Nutzungsbedingungen</a></p>`;
+  <p class="tiny" style="margin-top:20px">Klassenbuch · App-Version 2026.12.01-2057 · <a href="index.html#start">Startseite</a> · <a href="anleitung.html">Anleitung</a> · <a href="rechtliches.html" target="_blank" rel="noopener">Datenschutz und Nutzungsbedingungen</a></p>`;
 }
 function acErr(e){
   const c = e && e.code;
@@ -1724,7 +1730,8 @@ function lessonDate(s, mon){ return iso(addDays(mon, (s.tag||1)-1)); }
 const isFrei = s => s.rhythmus === "frei";
 const wdOf = d => (parse(d).getDay() + 6) % 7 + 1, TG = w => TAGE[w] || "So";
 const freiDate = {};
-const hasNote = l => !!(l.inhalt || l.aufgaben || l.warmup || l.notiz);
+const hnHas = l => !!(l && l.hn && (l.hn.s || []).length);
+const hasNote = l => !!(l.inhalt || l.aufgaben || l.warmup || l.notiz || hnHas(l));
 function weekList(mon){
   const a = iso(mon), b = iso(addDays(mon, 6)), t = today(), out = [];
   for (const s of sorted()){
@@ -1805,8 +1812,9 @@ function alterTxt(s){ const a = alter(s); if (a !== null) return a + " J.";
 let weekStart = monday(new Date());
 let filt = {schule:"Alle", q:""};
 /* Funktionen, die jede Person unter Einstellungen selbst ein- und ausschaltet (Standard: ein; gilt fürs ganze Konto) */
-const FEATS = [["lp","Lehrplan","Reiter, Ziele bei den SuS und im Elternbericht"],["gn","Allgemeine Notizen","Notizfeld für alle in der Wochenansicht"],["stv","Stellvertretung","Excel-Export für Stellvertretungen"],["bd","Geburtstage","Im Kalender und in der Wochenansicht"],["ink","Stiftnotizen","Zeichnen und markieren im Notenviewer"],["audio","Aufnahmen und Player","Links zu Songs, Play-Alongs ohne Noten"],["voices","Stimmen als Ordner","Stimmen eines Stücks in der Literatur zusammenfassen"],["rg","Rechnungen","Privatlektionen abrechnen"],["ub","Übungsseite","Aufnahmen zum Mitspielen und Übungsplan mit Timer, für die Kinder per Link ohne Login"],["pl","Stundenplanung","Verfügbarkeiten per Link einholen, Stundenplan vorschlagen"]];
-const feat = k => k === "ub" ? !!(db.features && db.features.ub === true) : !(db.features && db.features[k] === false);
+const FEATS = [["lp","Lehrplan","Reiter, Ziele bei den SuS und im Elternbericht"],["gn","Allgemeine Notizen","Notizfeld für alle in der Wochenansicht"],["stv","Stellvertretung","Excel-Export für Stellvertretungen"],["bd","Geburtstage","Im Kalender und in der Wochenansicht"],["ink","Stiftnotizen","Zeichnen und markieren im Notenviewer"],["hn","Handnotizen","In der Lektion von Hand schreiben, z. B. mit dem Apple Pencil"],["audio","Aufnahmen und Player","Links zu Songs, Play-Alongs ohne Noten"],["voices","Stimmen als Ordner","Stimmen eines Stücks in der Literatur zusammenfassen"],["rg","Rechnungen","Privatlektionen abrechnen"],["ub","Übungsseite","Aufnahmen zum Mitspielen und Übungsplan mit Timer, für die Kinder per Link ohne Login"],["pl","Stundenplanung","Verfügbarkeiten per Link einholen, Stundenplan vorschlagen"]];
+const FEAT_OFF = ["hn", "ub"]; // Standard aus
+const feat = k => FEAT_OFF.includes(k) ? !!(db.features && db.features[k] === true) : !(db.features && db.features[k] === false);
 function featCard(){
   return `<h3>Funktionen</h3><div class="card"><div class="fl">${FEATS.map(([k, n, d]) => `<div class="row" style="flex-wrap:nowrap"><div style="flex:1;min-width:0"><b class="small">${n}</b><div class="tiny">${d}</div></div><button class="chip ${feat(k) ? "on" : ""}" data-a="feat" data-v="${k}" aria-pressed="${feat(k)}" aria-label="${n}">${feat(k) ? "Ein" : "Aus"}</button></div>`).join("")}</div><p class="tiny" style="margin-bottom:0">Gilt für alle deine Geräte. Ausgeschaltete Funktionen werden nur ausgeblendet, deine Einträge bleiben erhalten.</p>
     ${feat("audio") ? `<div style="margin-top:12px"><label>Spotify-Links öffnen in</label><div class="seg">${[["app","Spotify-App"],["player","Player im Klassenbuch"]].map(([k, l]) => `<button class="${spPref()===k?"on":""}" data-a="spot" data-v="${k}">${l}</button>`).join("")}</div><p class="tiny" style="margin-bottom:0">Gilt nur für dieses Gerät. Für Vorführungen: «Player im Klassenbuch», dann bleibt deine Spotify-App zu.</p></div>` : ""}</div>`;
@@ -2357,7 +2365,7 @@ function rgItems(s){
     return {main, more};
   }
   if ((s.abos || []).length){ const {abos} = aboCalc(s), inv = aboInv(); abos.forEach(a => { if (inv[a.id]) a.used.forEach(d => bill[rgKey(s.id, d)] = inv[a.id]); }); }
-  const ls = lessonsOf(s.id).filter(l => l.status || l.inhalt || l.aufgaben || l.warmup || l.notiz); ls.forEach(l => by[l.datum] = l);
+  const ls = lessonsOf(s.id).filter(l => l.status || hasNote(l)); ls.forEach(l => by[l.datum] = l);
   ls.slice().reverse().forEach(l => { if (l.datum <= t && !bill[rgKey(s.id, l.datum)]) main.push({d: l.datum, min, chf: price, st: l.status || "", def: l.status !== "ausgefallen" && l.status !== "entschuldigt"}); });
   if (isFrei(s)) lessonsOf(s.id).slice().reverse().forEach(l => { if (!by[l.datum] && l.datum <= t && !bill[rgKey(s.id, l.datum)]) more.push({d: l.datum, min, chf: price, st: "kein Eintrag", def: false}); });
   else if (s.tag){
@@ -2644,7 +2652,7 @@ function vWoche(){
   list.forEach(({s, d, z, w}) => {
     const l = getLesson(s.id, d) || {}, f = ferienAm(d, s);
     if (w !== lastTag){ items += `<div class="pk-day">${w === 8 ? "Ohne festen Tag" : w ? TG(w) + " " + fmt(d) : "Ohne Tag"}</div>`; lastTag = w; }
-    const filled = l.inhalt || l.aufgaben || l.warmup || l.notiz;
+    const filled = hasNote(l);
     const dot = l.status === "anwesend" ? "var(--ok)" : l.status === "entschuldigt" ? "var(--wa)" : l.status === "unentschuldigt" ? "var(--da)" : l.status === "ausgefallen" || f ? "var(--tx3)" : "transparent";
     items += `<button class="pk ${s.id===selSid && d===selD?"on":""}" data-a="pick" data-v="${s.id}" data-d="${d}">
       <span class="tiny num">${esc(z||"–")}</span><span class="pk-n">${esc(s.name)}</span>
@@ -2681,6 +2689,7 @@ function vWoche(){
         <div><label for="n-${s.id}">Notiz (intern, nicht im Elternbericht)</label><textarea id="n-${s.id}" data-f="notiz" rows="3">${esc(l.notiz)}</textarea></div>
       </div>
     </div>
+    ${feat("hn") || hnHas(l) ? hnEd(s, d, l) : ""}
     ${typeof ubEd === "function" ? ubEd(s, d, l) : ""}
     ${open.length ? `<div style="margin-top:12px"><label>Lehrplanziele in Arbeit: antippen, wenn erreicht</label><div class="row">${open.map(it => `<button class="chip" data-a="lpdone" data-i="${esc(it.id)}" title="${esc(it.bereich)}">${esc(it.text)}</button>`).join("")}</div></div>` : ""}
     ${feat("lp") && (l.lpDone||[]).length ? `<div class="row small" style="margin-top:6px">${l.lpDone.map(id => `<span class="chip on">✓ ${esc(lpBer(id))}: ${esc(lpText(id))}</span>`).join("")}</div>` : ""}
@@ -2786,7 +2795,7 @@ function vDetail(id){
   <div class="row" style="margin-bottom:8px"><input type="date" id="newLd" value="${today()}" style="width:170px" aria-label="Datum der Lektion"><button data-a="newL">Lektion an diesem Datum</button></div>
   <div class="card tw"><table><tr><th>Datum</th><th>Status</th><th>Gearbeitet</th><th>Aufgaben</th><th>Notiz</th><th></th></tr>
   ${ls.map(l => `<tr><td style="white-space:nowrap" class="num"><a href="#woche" data-a="gowk" data-d="${l.datum}">${fmt(l.datum,1)}</a>${isFrei(s) ? `<input type="date" class="ld-d" data-ld="${l.id}" value="${l.datum}" aria-label="Datum ändern" title="Datum ändern">` : ""}</td><td>${l.status?`<span class="badge ${{anwesend:"b-ok",entschuldigt:"b-wa",unentschuldigt:"b-da",ausgefallen:"b-gr"}[l.status]}">${l.status}</span>`:""}</td>
-    <td class="small">${esc([l.warmup,l.inhalt].filter(Boolean).join(" · "))}</td><td class="small">${esc(l.aufgaben)}</td><td class="small muted">${esc(l.notiz)}</td><td><button class="ghost del small" data-a="delL" data-v="${l.id}" aria-label="Lektion löschen">×</button></td></tr>`).join("") || `<tr><td colspan="6" class="muted small">Noch keine Lektionen. In der Wochenansicht eintragen.</td></tr>`}
+    <td class="small">${esc([l.warmup,l.inhalt].filter(Boolean).join(" · "))}</td><td class="small">${esc(l.aufgaben)}</td><td class="small muted">${esc(l.notiz)}${hnHas(l) ? `<button class="hn-th" data-a="hnOpen" data-d="${l.datum}" title="Handnotiz öffnen"><img alt="Handnotiz" src="${hnImg(l, 160)}"></button>` : ""}</td><td><button class="ghost del small" data-a="delL" data-v="${l.id}" aria-label="Lektion löschen">×</button></td></tr>`).join("") || `<tr><td colspan="6" class="muted small">Noch keine Lektionen. In der Wochenansicht eintragen.</td></tr>`}
   </table></div>`;
   app.innerHTML = `<div data-sid="${s.id}">${html}</div>`;
 }
@@ -3034,7 +3043,7 @@ document.addEventListener("click", ev => {
     case "freiX": freiF = null; render(); break;
     case "freiGo": { const fs = S(freiF && freiF.sid), d = freiF && freiF.d; if (!fs || !/^\d{4}-\d\d-\d\d$/.test(d || "")){ toast("Bitte ein Datum wählen."); break; }
       const l = getLesson(fs.id, d, true), z = freiF.z ?? (fs.zeit || ""); if (z) l.zeit = z; saveL(l.id); weekStart = monday(parse(d)); selSid = fs.id; selD = d; freiF = null; render(); toast(`Lektion am ${fmt(d, 1)} eingetragen`); break; }
-    case "freiDel": { const l = getLesson(sid, card.dataset.d); if (!l) break; const used = l.status || l.inhalt || l.aufgaben || l.warmup || l.notiz;
+    case "freiDel": { const l = getLesson(sid, card.dataset.d); if (!l) break; const used = l.status || hasNote(l);
       const go = () => { db.lessons = db.lessons.filter(x => x !== l); dropL(l.id); selD = null; render(); toast("Termin gelöscht"); };
       if (used) ask(`Lektion vom ${fmt(l.datum, 1)} mit allen Einträgen löschen?`, "Löschen", go); else go(); break; }
     case "aboNew": { const last = (s.abos || []).slice().sort((x, y) => x.von.localeCompare(y.von)).pop(); const ov = aboCalc(s).over[0]; (s.abos ||= []).push({id: uid(), von: ov && ov < today() ? ov : today(), n: last ? +last.n || 10 : 10, chf: last && last.chf != null && last.chf !== "" ? last.chf : null}); save(); render(); break; }
@@ -3177,6 +3186,7 @@ document.addEventListener("click", ev => {
       const v = ta.value.replace(/\s+$/, ""); ta.value = (v ? v + "\n" : "") + b.dataset.v + "\n\t";
       const l = getLesson(sid, card.dataset.d, true); l.inhalt = ta.value; saveL(l.id);
       ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); break; }
+    case "hnOpen": hnOpen(sid, b.dataset.d || card.dataset.d); break;
     case "hwCopy": { // Aufgaben als kurzer Text zum Einfügen in WhatsApp
       const ta = card.querySelector('[data-f="aufgaben"]'), auf = (ta ? ta.value : "").trim();
       if (!auf){ toast("Noch keine Aufgaben eingetragen."); break; }
@@ -4013,6 +4023,136 @@ $("pvInk").addEventListener("click", e => {
   I.addEventListener("pointerup", end); I.addEventListener("pointercancel", end);
 })();
 
+
+/* ---------- Handnotizen in der Lektion: l.hn = {h, s:[{t:pen|hl, c, w, pts}]}, x 0–10000 der Breite, y in denselben Einheiten (0–h) ---------- */
+const HN_H = 7000, HN_LINE = 560;
+const hn_ = {sid: null, d: null, h: HN_H, s: [], cur: null, erased: null, undo: [], drawing: false, ePos: null, tool: "pen", col: "k", pw: 24, hc: "y", hw: 150, er: 120, raf: 0};
+try { const o = JSON.parse(localStorage.getItem("kb-hn") || "{}"); ["col","pw","hc","hw","er"].forEach(k => { if (o[k] != null) hn_[k] = o[k]; }); } catch(e) {}
+const hnPrefSave = () => { try { localStorage.setItem("kb-hn", JSON.stringify({col: hn_.col, pw: hn_.pw, hc: hn_.hc, hw: hn_.hw, er: hn_.er})); } catch(e) {} };
+function hnPaint(g, W, h, strokes, lines){
+  const H = W * h / 10000; g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+  if (lines){ g.strokeStyle = "#e3e6ec"; g.lineWidth = Math.max(1, W / 1000); for (let y = HN_LINE; y < h; y += HN_LINE){ const py = Math.round(y * W / 10000) + .5; g.beginPath(); g.moveTo(0, py); g.lineTo(W, py); g.stroke(); } }
+  for (const pass of ["hl", "pen"]) for (const s of strokes) if (s.t === pass) inkStroke(g, s, W, W);
+}
+// Vorschau als Bild, unten auf den beschriebenen Teil gekürzt
+function hnImg(l, w){
+  const st = (l.hn && l.hn.s) || []; let maxY = 0;
+  for (const s of st) for (let i = 1; i < s.pts.length; i += 2) maxY = Math.max(maxY, s.pts[i] + s.w);
+  const h = Math.min(l.hn.h || HN_H, Math.max(1500, maxY + 300)), c = document.createElement("canvas"), W = w * 2;
+  c.width = W; c.height = Math.round(W * h / 10000); hnPaint(c.getContext("2d"), W, h, st, false);
+  return c.toDataURL("image/png");
+}
+function hnEd(s, d, l){
+  const has = hnHas(l);
+  return `<div class="hn-ed"><label>Handnotiz</label>${has ? `<button class="hn-pv" data-a="hnOpen" data-d="${d}" title="Handnotiz bearbeiten"><img alt="Handnotiz" src="${hnImg(l, 360)}"></button>` : ""}
+    <div class="row" style="margin-top:6px"><button class="small" data-a="hnOpen" data-d="${d}">✍️ ${has ? "Handnotiz bearbeiten" : "Von Hand schreiben"}</button></div></div>`;
+}
+function hnOpen(sid, d){
+  const s = S(sid); if (!s || !d) return;
+  const l = getLesson(sid, d) || {};
+  Object.assign(hn_, {sid, d, h: (l.hn && l.hn.h) || HN_H, s: l.hn ? JSON.parse(JSON.stringify(l.hn.s || [])) : [], cur: null, erased: null, undo: [], drawing: false, ePos: null});
+  let el = $("hn"); if (!el){ el = document.createElement("div"); el.id = "hn"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Handnotiz"); document.body.appendChild(el); hnWire(el); }
+  el.hidden = false;
+  el.innerHTML = `<div class="hn-bar"></div><div class="hn-sc"><canvas id="hnC"></canvas><div class="row" style="justify-content:center;margin-top:12px"><button class="ghost small" data-hn="more">+ Mehr Platz</button></div></div>`;
+  document.body.style.overflow = "hidden";
+  hnBar(); hnSize();
+}
+function hnClose(){
+  const el = $("hn"); if (!el || el.hidden) return;
+  el.hidden = true; el.innerHTML = ""; document.body.style.overflow = ""; render();
+}
+function hnBar(){
+  const el = document.querySelector("#hn .hn-bar"); if (!el) return;
+  const s = S(hn_.sid), tl = hn_.tool, dot = (c, on, attr) => `<button class="ink-c ${on ? "on" : ""}" ${attr} aria-label="${esc(INK_N[c] || "Eigene Farbe")}" title="${esc(INK_N[c] || "Eigene Farbe")}"><i style="background:${inkCol(c)}"></i></button>`;
+  const sizes = (arr, cur, key, prev) => `<div class="seg">${arr.map(([v, l]) => `<button class="${cur === v ? "on" : ""}" data-hn="${key}" data-v="${v}" title="${l}">${prev ? prev(v) : ""}${l}</button>`).join("")}</div>`;
+  const own = `<label class="ink-own" title="Eigene Farbe"><input type="color" data-hn-own value="${inkCol(hn_.col)}" aria-label="Eigene Farbe wählen"><span>+</span></label>`;
+  const opts = tl === "pen" ? `${INK_PEN.map(c => dot(c, hn_.col === c, `data-hn="col" data-c="${c}"`)).join("")}${INK_C[hn_.col] ? "" : dot(hn_.col, true, `data-hn="col" data-c="${hn_.col}"`)}${own}<span class="ink-sep"></span>${sizes(INK_PW, hn_.pw, "pw", v => `<i class="ink-w" style="width:${Math.max(4, v / 4)}px;height:${Math.max(4, v / 4)}px;background:${inkCol(hn_.col)}"></i>`)}`
+    : tl === "hl" ? `${INK_HL.map(c => dot(c, hn_.hc === c, `data-hn="hcol" data-c="${c}"`)).join("")}<span class="ink-sep"></span>${sizes(INK_HW, hn_.hw, "hw")}`
+    : `<span class="small">Radierer</span>${sizes(INK_ER, hn_.er, "er")}`;
+  el.innerHTML = `<div class="row ink-row"><b style="margin-right:6px">✍️ ${esc(s ? s.name : "")} · ${fmt(hn_.d, 1)}</b>
+    <div class="seg ink-tools">
+      <button class="${tl === "pen" ? "on" : ""}" data-hn="pen"><i class="ink-dot" style="background:${inkCol(hn_.col)}"></i>Stift</button>
+      <button class="${tl === "hl" ? "on" : ""}" data-hn="hl"><i class="ink-dot hl" style="background:${inkCol(hn_.hc)}"></i>Marker</button>
+      <button class="${tl === "erase" ? "on" : ""}" data-hn="erase">⌫ Radierer</button></div>
+    <button data-hn="undo" ${hn_.undo.length ? "" : "disabled"}>Rückgängig</button>
+    <button class="ghost del" data-hn="clear">Leeren</button>
+    <span class="sp"></span><button class="pri" data-hn="done">Fertig</button></div>
+    <div class="row ink-opt">${opts}</div>
+    ${!ink_.stylus ? `<div class="small muted" style="margin-top:6px">Mit dem Apple Pencil schreiben, mit dem Finger scrollen. Solange kein Stift erkannt ist, schreibt auch der Finger.</div>` : ""}`;
+}
+function hnSize(){
+  const c = $("hnC"); if (!c) return;
+  const sc = c.parentElement, cw = Math.min(sc.clientWidth - 24, 1000), r = window.devicePixelRatio || 1;
+  c.style.width = cw + "px"; c.style.height = Math.round(cw * hn_.h / 10000) + "px";
+  c.width = Math.round(cw * r); c.height = Math.round(cw * r * hn_.h / 10000);
+  hnDraw();
+}
+function hnDraw(){
+  const c = $("hnC"); if (!c) return;
+  const g = c.getContext("2d"); hnPaint(g, c.width, hn_.h, hn_.s.concat(hn_.cur ? [hn_.cur] : []), true);
+  if (hn_.ePos){ const k = c.width / 10000; g.save(); g.strokeStyle = "#555"; g.lineWidth = Math.max(1, c.width / 900); g.setLineDash([4, 3]); g.beginPath(); g.arc(hn_.ePos[0] * k, hn_.ePos[1] * k, hn_.er * k, 0, 2 * Math.PI); g.stroke(); g.restore(); }
+}
+const hnReq = () => { if (!hn_.raf) hn_.raf = requestAnimationFrame(() => { hn_.raf = 0; hnDraw(); }); };
+function hnSave(){
+  const l = getLesson(hn_.sid, hn_.d, !!hn_.s.length); if (!l) return;
+  if (hn_.s.length) l.hn = {h: hn_.h, s: JSON.parse(JSON.stringify(hn_.s))}; else delete l.hn;
+  saveL(l.id);
+}
+function hnWire(el){
+  el.addEventListener("click", e => {
+    const b = e.target.closest("[data-hn]"); if (!b) return;
+    switch (b.dataset.hn){
+      case "pen": case "hl": case "erase": hn_.tool = b.dataset.hn; break;
+      case "col": hn_.col = b.dataset.c; hn_.tool = "pen"; hnPrefSave(); break;
+      case "hcol": hn_.hc = b.dataset.c; hnPrefSave(); break;
+      case "pw": case "hw": case "er": hn_[b.dataset.hn] = +b.dataset.v; hnPrefSave(); break;
+      case "more": hn_.h = Math.min(40000, hn_.h + 5000); if (hn_.s.length) hnSave(); hnSize(); return;
+      case "done": hnClose(); return;
+      case "undo": { const u = hn_.undo.pop(); if (!u) break; if (u.add){ const i = hn_.s.indexOf(u.add); if (i >= 0) hn_.s.splice(i, 1); } if (u.del) hn_.s.push(...u.del); hnSave(); hnDraw(); break; }
+      case "clear": if (!hn_.s.length) return; ask("Die ganze Handnotiz löschen?", "Löschen", () => { const del = hn_.s.splice(0); hn_.undo.push({del}); hnSave(); hnBar(); hnDraw(); }); return;
+    }
+    hnBar();
+  });
+  el.addEventListener("change", e => { if ("hnOwn" in e.target.dataset){ hn_.col = e.target.value; hn_.tool = "pen"; hnPrefSave(); hnBar(); } });
+  const C = () => $("hnC");
+  const pt = e => { const r = C().getBoundingClientRect(); return [Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * 10000), Math.round(Math.min(hn_.h, Math.max(0, (e.clientY - r.top) / r.width * 10000)))]; };
+  const onC = e => e.target && e.target.id === "hnC";
+  const noteStylus = () => { if (!ink_.stylus){ ink_.stylus = true; try { localStorage.setItem("kb-stylus", "1"); } catch(err) {} hnBar(); } };
+  const allowed = e => e.pointerType === "pen" || e.pointerType === "mouse" || !ink_.stylus;
+  // Auf dem iPad: der Stift schreibt (kein Scrollen), der Finger scrollt – ausser es wurde noch nie ein Stift benutzt
+  const blockTouch = e => { if (!onC(e)) return; const t = e.touches[0]; if (!t) return; const stylus = t.touchType === "stylus"; if (stylus) noteStylus(); if (stylus || !ink_.stylus) e.preventDefault(); };
+  el.addEventListener("touchstart", blockTouch, {passive: false});
+  el.addEventListener("touchmove", blockTouch, {passive: false});
+  const erase = p => { for (let i = hn_.s.length - 1; i >= 0; i--){ const s = hn_.s[i], r = hn_.er + s.w / 2, r2 = r * r;
+    for (let j = 0; j < s.pts.length; j += 2){ const dx = s.pts[j] - p[0], dy = s.pts[j + 1] - p[1]; if (dx * dx + dy * dy <= r2){ hn_.erased.push(...hn_.s.splice(i, 1)); break; } } } };
+  el.addEventListener("pointerdown", e => {
+    if (!onC(e)) return;
+    if (e.pointerType === "pen") noteStylus();
+    if (!allowed(e) || (e.pointerType === "mouse" && e.button !== 0)) return;
+    e.preventDefault(); try { C().setPointerCapture(e.pointerId); } catch(err) {}
+    hn_.drawing = e.pointerId; const p = pt(e);
+    if (hn_.tool === "erase"){ hn_.erased = []; hn_.ePos = p; erase(p); hnReq(); return; }
+    const hl = hn_.tool === "hl"; hn_.cur = {t: hl ? "hl" : "pen", c: hl ? hn_.hc : hn_.col, w: hl ? hn_.hw : hn_.pw, pts: p}; hnReq();
+  });
+  el.addEventListener("pointermove", e => {
+    if (hn_.drawing !== e.pointerId) return; e.preventDefault();
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const ev of (evs.length ? evs : [e])){ const p = pt(ev);
+      if (hn_.tool === "erase"){ hn_.ePos = p; erase(p); }
+      else if (hn_.cur){ const a = hn_.cur.pts, dx = p[0] - a[a.length - 2], dy = p[1] - a[a.length - 1]; if (dx * dx + dy * dy >= 9) a.push(p[0], p[1]); } }
+    hnReq();
+  });
+  const end = e => {
+    if (hn_.drawing !== e.pointerId) return; hn_.drawing = false; hn_.ePos = null;
+    if (hn_.cur){ const s = hn_.cur; hn_.cur = null; hn_.s.push(s); hn_.undo.push({add: s}); hnSave(); }
+    if (hn_.erased){ if (hn_.erased.length){ hn_.undo.push({del: hn_.erased}); hnSave(); } hn_.erased = null; }
+    if (hn_.undo.length > 100) hn_.undo.shift();
+    hnBar(); hnDraw();
+  };
+  el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
+}
+window.addEventListener("resize", () => { const el = $("hn"); if (el && !el.hidden) hnSize(); });
+document.addEventListener("keydown", e => { const el = $("hn"); if (e.key === "Escape" && el && !el.hidden){ e.preventDefault(); hnClose(); } });
 
 /* ---------- PDFs direkt im Klassenbuch hinzufügen ---------- */
 // PDF eines Hefts ersetzen: Dateien nach Namen den Teilen zuordnen, sonst in Reihenfolge (gleiche Anzahl)
