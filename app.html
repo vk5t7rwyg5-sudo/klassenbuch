@@ -188,7 +188,25 @@ main{padding-bottom:calc(60px + var(--mph,0px))}
 #pvI{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:multiply}
 .pv-ink #pvI{cursor:crosshair}
 #pvInkB.on{background:var(--acbg);color:var(--ac);border-color:var(--ac)}
-.ink-row{gap:6px}.ink-row select{flex:0 1 180px}
+#pvInk{position:relative;z-index:4;padding-top:6px;padding-bottom:6px}
+.ink-bar{display:flex;align-items:center;gap:4px;flex-wrap:wrap;row-gap:4px}
+.ink-bar select{flex:0 1 170px;min-width:110px}
+.ink-bar>*{flex-shrink:0}.ink-fill{flex:1 1 8px}
+.ink-ic{min-width:40px;min-height:40px;padding:0 8px;display:inline-grid;place-items:center;border-color:transparent;background:transparent;border-radius:12px}
+.ink-ic.on{background:var(--acbg);color:var(--ac);border-color:var(--ac)}
+.ink-ic:disabled{opacity:.35}
+.ink-ic.pri{background:var(--ac);color:#fff;border-color:var(--ac)}
+.ink-more{display:inline-flex;gap:4px;align-items:center}
+.ink-cols{display:flex;align-items:center;gap:2px}.ink-right{display:flex;align-items:center;gap:4px;margin-left:auto}
+.ink-st{font:700 17px/1 Aptos,"Hanken Grotesk",system-ui,sans-serif}.ink-st.d{font:italic 700 19px/1 "Times New Roman",Times,Georgia,serif}
+.ink-panel{position:absolute;top:calc(100% - 2px);left:max(12px,env(safe-area-inset-left,0px));width:min(420px,calc(100% - 24px));background:var(--card);border:1px solid var(--bd);border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:10px 12px 12px}
+.ink-ph{justify-content:space-between;align-items:center;margin-bottom:6px}
+.ink-panel input[type=range]{flex:1 1 140px;width:auto}
+.ink-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
+.ink-grid button{min-height:42px;padding:0;display:grid;place-items:center;border-color:transparent;background:var(--soft);border-radius:10px}
+.ink-grid button.on{outline:2px solid var(--ac);outline-offset:-2px;background:var(--acbg)}
+.ink-hint{margin-top:6px}
+.pv-body{min-height:0;touch-action:manipulation;overscroll-behavior:contain}
 .ink-t{min-width:40px;display:inline-grid;place-items:center}
 .ink-opt{margin-top:8px;gap:6px;align-items:center}.ink-opt input[type=range]{width:140px;flex:none}
 .ink-c{min-width:34px;min-height:34px;padding:0;display:inline-grid;place-items:center;border-radius:50%}.ink-c i{display:block;width:20px;height:20px;border-radius:50%;border:2px solid var(--card)}.ink-c.on{outline:2px solid var(--ac);outline-offset:1px}
@@ -953,7 +971,7 @@ function vDatenApp(){
     return;
   }
   app.innerHTML = `<h2>Einstellungen</h2>${rkCard()}<div class="grid set-g">${groups.map(([k, t, ic, sum, warn]) => `<a class="card set-t" href="#daten-${k}"><span class="set-i">${svg(ic)}</span><span class="set-x"><b>${t}</b><span class="small">${esc(sum)}</span>${warn ? `<span class="badge b-wa">${esc(warn)}</span>` : ""}</span><span class="set-c" aria-hidden="true">›</span></a>`).join("")}</div>
-  <p class="tiny" style="margin-top:20px">Klassenbuch · App-Version 2026.12.01-2057 · <a href="index.html#start">Startseite</a> · <a href="anleitung.html">Anleitung</a> · <a href="rechtliches.html" target="_blank" rel="noopener">Datenschutz und Nutzungsbedingungen</a></p>`;
+  <p class="tiny" style="margin-top:20px">Klassenbuch · App-Version 2026.12.03-1806 · <a href="index.html#start">Startseite</a> · <a href="anleitung.html">Anleitung</a> · <a href="rechtliches.html" target="_blank" rel="noopener">Datenschutz und Nutzungsbedingungen</a></p>`;
 }
 function acErr(e){
   const c = e && e.code;
@@ -3603,7 +3621,7 @@ function openPdf(bid, p, ctx){
   if (pref("kb-pdfopen", "viewer") === "extern"){ pdfExtern(b, p); return; }
   Object.assign(pv, {b, p: Math.max(1, Math.min(b.seiten, p || 1)), zoom: 1, sid: ctx?.sid || null, lit: ctx?.lit || null, pop: null});
   $("pv").hidden = false; document.body.style.overflow = "hidden";
-  ink_.on = false; ink_.undo = []; ink_.cur = null;
+  ink_.on = false; ink_.undo = []; ink_.redo = []; ink_.cur = null;
   $("pvPlay").hidden = !(b.links || []).length || !feat("audio"); $("pvPlay").dataset.v = b.id; if ((b.links || []).length > 3) $("pvPlay").dataset.list = "1"; else delete $("pvPlay").dataset.list; $("pvInkB").hidden = !feat("ink");
   $("pvHere").hidden = !pv.lit; pvMarks(); pvPopRender(); inkBar(); pvShow();
 }
@@ -3654,7 +3672,7 @@ function pvRotate(){
       if (s.t === "tx"){ const x = s.x, y = s.y; s.x = Math.max(0, 10000 - y - Math.round(s.s * 1.2)); s.y = x; } }
     inkSave(k); }
   const cr = b.crop && b.crop[pv.p]; if (cr) b.crop[pv.p] = [1e4 - cr[3], cr[0], 1e4 - cr[1], cr[2]];
-  ink_.undo = []; saveBooks(); pvShow();
+  ink_.undo = []; ink_.redo = []; saveBooks(); pvShow();
 }
 /* Seite zuschneiden: b.crop = {PDF-Seite: [x0, y0, x1, y1]} in 0–10000 der (gedrehten) Seite. Notizen werden auf den neuen Ausschnitt umgerechnet. */
 const pvCrop = () => !pv.crop && pv.b && pv.b.crop && pv.b.crop[pv.p] || null;
@@ -3702,7 +3720,7 @@ function cropEnd(apply, full){
   if (apply){
     const nr = full || !ok || (r[0] < 50 && r[1] < 50 && r[2] > 9950 && r[3] > 9950) ? null : r.map(Math.round);
     if (JSON.stringify(nr) !== JSON.stringify(old)){
-      cropInk(old, nr); b.crop ||= {}; if (nr) b.crop[pv.p] = nr; else delete b.crop[pv.p]; if (!Object.keys(b.crop).length) delete b.crop; ink_.undo = []; saveBooks();
+      cropInk(old, nr); b.crop ||= {}; if (nr) b.crop[pv.p] = nr; else delete b.crop[pv.p]; if (!Object.keys(b.crop).length) delete b.crop; ink_.undo = []; ink_.redo = []; saveBooks();
       toast(nr ? "Seite zugeschnitten" : "Ganze Seite wird angezeigt"); }
   }
   pvShow();
@@ -3780,9 +3798,10 @@ const INK_C = {r:"#d0302f", b:"#1f5fbf", k:"#1b1b1b", g:"#2e8b3e", o:"#e07a1f", 
 const INK_PEN = ["r","b","k","g","o","p"], INK_HL = ["y","hg","hp","hb"], INK_N = {r:"Rot", b:"Blau", k:"Schwarz", g:"Grün", o:"Orange", p:"Violett", y:"Gelb", hg:"Grün", hp:"Pink", hb:"Blau"};
 const INK_PW = [[10,"Fein"],[24,"Mittel"],[48,"Dick"],[80,"Sehr dick"]], INK_HW = [[90,"Schmal"],[150,"Mittel"],[260,"Breit"]], INK_ER = [[50,"Klein"],[120,"Mittel"],[300,"Gross"]];
 const inkCol = c => INK_C[c] || (/^#[0-9a-f]{6}$/i.test(c || "") ? c : "#000");
-const ink_ = {on:false, tool:"pen", col:"r", pw:24, hc:"y", hw:150, er:120, hide:false, cur:null, erased:null, undo:[], stylus:false, raf:0, tsz:320, edit:null, sel:null, ePos:null, styPend:null};
-try { ink_.stylus = localStorage.getItem("kb-stylus") === "1"; const o = JSON.parse(localStorage.getItem("kb-ink") || "{}"); ["col","pw","hc","hw","er","tsz"].forEach(k => { if (o[k] != null) ink_[k] = o[k]; }); } catch(e) {}
-const inkPrefSave = () => { try { localStorage.setItem("kb-ink", JSON.stringify({col: ink_.col, pw: ink_.pw, hc: ink_.hc, hw: ink_.hw, er: ink_.er, tsz: ink_.tsz})); } catch(e) {} };
+const ink_ = {on:false, tool:"pen", col:"r", pw:24, hc:"y", hw:150, er:120, hide:false, cur:null, erased:null, undo:[], redo:[], panel:false, last:"pen", stamp:"mf", ssz:450, tap:null, stylus:false, raf:0, tsz:320, edit:null, sel:null, ePos:null, styPend:null};
+try { ink_.stylus = localStorage.getItem("kb-stylus") === "1"; const o = JSON.parse(localStorage.getItem("kb-ink") || "{}"); ["col","pw","hc","hw","er","tsz","stamp","ssz"].forEach(k => { if (o[k] != null) ink_[k] = o[k]; }); } catch(e) {}
+const inkPrefSave = () => { try { localStorage.setItem("kb-ink", JSON.stringify({col: ink_.col, pw: ink_.pw, hc: ink_.hc, hw: ink_.hw, er: ink_.er, tsz: ink_.tsz, stamp: ink_.stamp, ssz: ink_.ssz})); } catch(e) {} };
+const inkPush = u => { ink_.undo.push(u); ink_.redo = []; if (ink_.undo.length > 100) ink_.undo.shift(); };
 const inkKey = () => pv.sid && pv.b ? pv.sid + ":" + pv.b.id : null;
 function inkList(create){
   const k = inkKey(); if (!k) return null;
@@ -3809,14 +3828,15 @@ function inkStroke(g, s, W, H){
 // Text-Notizen: {t:"tx", c, x, y (oben links, 0–10000), s (Schriftgrösse in 1/10000 der Seitenbreite), text}
 // pts/w nur für ältere App-Versionen (dort ein unsichtbarer Punkt, Radierer funktioniert)
 const TX_FONT = px => `600 ${px}px Aptos, "Hanken Grotesk", system-ui, sans-serif`;
+const txFont = (s, px) => s.st === "d" ? `italic 700 ${px}px "Times New Roman", Times, Georgia, serif` : TX_FONT(px);
 function txBox(s, W, H){ // Rahmen in Seiten-Einheiten 0–10000
   const g = (txBox.g ||= document.createElement("canvas").getContext("2d")), px = s.s * W / 10000, lines = String(s.text || "").split("\n");
-  g.font = TX_FONT(px); const w = Math.max(...lines.map(l => g.measureText(l).width), px);
+  g.font = txFont(s, px); const w = Math.max(...lines.map(l => g.measureText(l).width), px);
   return {x: s.x, y: s.y, w: w * 10000 / W, h: lines.length * px * 1.2 * 10000 / H};
 }
 function txDraw(g, s, W, H){
   if (s === ink_.edit) return;
-  const px = s.s * W / 10000; g.font = TX_FONT(px); g.fillStyle = inkCol(s.c); g.textBaseline = "top";
+  const px = s.s * W / 10000; g.font = txFont(s, px); g.fillStyle = inkCol(s.c); g.textBaseline = "top";
   String(s.text || "").split("\n").forEach((l, i) => g.fillText(l, s.x * W / 10000, s.y * H / 10000 + i * px * 1.2));
 }
 function txHit(p){ const list = inkList(false) || [], cv = $("pvI"); for (let i = list.length - 1; i >= 0; i--){ const s = list[i]; if (s.t !== "tx") continue; const b = txBox(s, cv.width, cv.height); if (p[0] >= b.x - 80 && p[0] <= b.x + b.w + 80 && p[1] >= b.y - 80 && p[1] <= b.y + b.h + 80) return s; } return null; }
@@ -3825,7 +3845,7 @@ function txOpen(s, isNew){
   ink_.edit = s; inkDraw();
   const ta = document.createElement("textarea"); ta.id = "pvTx"; ta.value = s.text || ""; ta.rows = 1; ta.setAttribute("aria-label", "Text-Notiz");
   const px = s.s * r.width / 10000;
-  Object.assign(ta.style, {left: (r.left - pr.left + s.x * r.width / 10000) + "px", top: (r.top - pr.top + s.y * r.height / 10000) + "px", font: TX_FONT(px), lineHeight: "1.2", color: inkCol(s.c)});
+  Object.assign(ta.style, {left: (r.left - pr.left + s.x * r.width / 10000) + "px", top: (r.top - pr.top + s.y * r.height / 10000) + "px", font: txFont(s, px), lineHeight: "1.2", color: inkCol(s.c)});
   const fit = () => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; ta.style.width = "auto"; ta.style.width = Math.min(r.width * .9, Math.max(px * 6, ta.scrollWidth + 4)) + "px"; };
   ta.addEventListener("input", fit);
   ta.addEventListener("keydown", e => { if (e.key === "Escape"){ e.stopPropagation(); e.preventDefault(); txClose(); } });
@@ -3837,8 +3857,8 @@ function txClose(){
   const ta = $("pvTx"); if (!ta) { ink_.edit = null; return; }
   const s = ta._s, k = inkKey(), text = ta.value.replace(/\s+$/, ""); ta.remove(); ink_.edit = null;
   const list = inkList(true), i = list.indexOf(s);
-  if (!text){ if (i >= 0) list.splice(i, 1); if (!ta._new) ink_.undo.push({k, pg: pv.p, del: [s]}); }
-  else if (text !== ta._old){ s.text = text; if (ta._new){ if (i < 0) list.push(s); ink_.undo.push({k, pg: pv.p, add: s}); } else ink_.undo.push({k, pg: pv.p, edit: s, old: ta._old}); }
+  if (!text){ if (i >= 0) list.splice(i, 1); if (!ta._new) inkPush({k, pg: pv.p, del: [s]}); }
+  else if (text !== ta._old){ s.text = text; if (ta._new){ if (i < 0) list.push(s); inkPush({k, pg: pv.p, add: s}); } else inkPush({k, pg: pv.p, edit: s, old: ta._old}); }
   ink_.sel = text ? s : null;
   inkSave(k); inkBar(); inkDraw();
 }
@@ -3884,44 +3904,82 @@ async function pvPrint(){
     window.print();
   } catch(e) { toast("Die Seite konnte nicht gedruckt werden."); }
 }
+/* Notizbalken im Stil von forScore: eine Zeile mit Symbolen, bleibt beim Scrollen stehen (eigene Zeile über dem Notenbereich).
+   Optionen (Stärke, Grösse, Stempel) im Klappfeld: aktives Werkzeug nochmals antippen. Doppeltipp mit dem Finger: Stift ↔ Radierer. */
+const INK_ST = [["ppp","d"],["pp","d"],["p","d"],["mp","d"],["mf","d"],["f","d"],["ff","d"],["fff","d"],["sfz","d"],["fp","d"],["cresc.","d"],["dim.","d"],["tr","d"],["♭"],["♯"],["♮"],["R"],["L"],["1"],["2"],["3"],["4"],["5"],[">"],["∧"],["–"],["•"],["○"],["+"],["V"],["!"],["?"]];
+const INK_SS = [[300,"Klein"],[450,"Mittel"],[650,"Gross"]];
+const INK_IC = {
+  erase: '<path d="M8 20h12M4.6 14.4l8.8-8.8a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L11 18H8.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>',
+  undo: '<path d="M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
+  redo: '<path d="M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/>',
+  eyeOff: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 4l16 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+  print: '<path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
+  ok: '<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  more: '<path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
+};
+const inkSvg = (k, extra) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">${extra || INK_IC[k]}</svg>`;
+const inkStampHtml = (sym, st) => `<span class="ink-st ${st === "d" ? "d" : ""}">${esc(sym)}</span>`;
+function inkSwap(){
+  if (ink_.edit) txClose();
+  if (ink_.tool === "erase"){ ink_.tool = ink_.last && ink_.last !== "erase" ? ink_.last : "pen"; toast(({pen: "Stift", hl: "Marker", text: "Text", stamp: "Stempel"})[ink_.tool] || "Stift"); }
+  else { ink_.last = ink_.tool; ink_.tool = "erase"; toast("Radierer"); }
+  ink_.panel = false; inkBar(); inkDraw();
+}
 function inkBar(){
   const el = $("pvInk"); $("pvInkB").classList.toggle("on", ink_.on); $("pv").classList.toggle("pv-ink", ink_.on);
   if (!ink_.on){ el.hidden = true; el.innerHTML = ""; return; }
   const list = sorted(), tl = ink_.tool, dot = (c, on, attr) => `<button class="ink-c ${on ? "on" : ""}" ${attr} aria-label="${esc(INK_N[c] || "Eigene Farbe")}" title="${esc(INK_N[c] || "Eigene Farbe")}"><i style="background:${inkCol(c)}"></i></button>`;
-  const own = `<label class="ink-own" title="Eigene Farbe"><input type="color" data-ink-own value="${inkCol(INK_PEN.includes(ink_.col) ? ink_.col : ink_.col)}" aria-label="Eigene Farbe wählen"><span>+</span></label>`;
+  const own = `<label class="ink-own" title="Eigene Farbe"><input type="color" data-ink-own value="${inkCol(ink_.col)}" aria-label="Eigene Farbe wählen"><span>+</span></label>`;
   const penCols = INK_PEN.map(c => dot(c, ink_.col === c, `data-ink="col" data-c="${c}"`)).join("") + (INK_C[ink_.col] ? "" : dot(ink_.col, true, `data-ink="col" data-c="${ink_.col}"`)) + own;
   const sizes = (arr, cur, key, prev) => `<div class="seg">${arr.map(([v, l]) => `<button class="${cur === v ? "on" : ""}" data-ink="${key}" data-v="${v}" title="${l}">${prev ? prev(v) : ""}${l}</button>`).join("")}</div>`;
-  const opts = tl === "pen" ? `${penCols}<span class="ink-sep"></span>${sizes(INK_PW, ink_.pw, "pw", v => `<i class="ink-w" style="width:${Math.max(4, v / 4)}px;height:${Math.max(4, v / 4)}px;background:${inkCol(ink_.col)}"></i>`)}`
-    : tl === "hl" ? `${INK_HL.map(c => dot(c, ink_.hc === c, `data-ink="hcol" data-c="${c}"`)).join("")}<span class="ink-sep"></span>${sizes(INK_HW, ink_.hw, "hw")}`
-    : tl === "text" ? `${penCols}<span class="ink-sep"></span><button class="ghost" data-ink="tdn" aria-label="Text kleiner">A−</button><input type="range" min="140" max="900" step="10" value="${(ink_.sel && !ink_.edit && (inkList(false) || []).includes(ink_.sel)) ? ink_.sel.s : ink_.tsz}" data-ink-r aria-label="Textgrösse"><button class="ghost" data-ink="tup" aria-label="Text grösser">A+</button>
-      <span class="tiny" id="inkTxH">${ink_.sel && (inkList(false) || []).includes(ink_.sel) ? "Farbe und Grösse gelten für den markierten Text." : "Auf die Seite tippen und schreiben. Text antippen, um ihn zu ändern."}</span>`
-    : `<span class="small">Radierer</span>${sizes(INK_ER, ink_.er, "er")}`;
+  const selTx = ink_.sel && !ink_.edit && (inkList(false) || []).includes(ink_.sel);
+  const st = INK_ST.find(x => x[0] === ink_.stamp) || INK_ST[4];
+  const tool = (k, label, icon) => `<button class="ink-ic ${tl === k ? "on" : ""}" data-ink="${k}" title="${label}" aria-label="${label}" aria-pressed="${tl === k}">${icon}</button>`;
+  const ic = (k, label, attr, icon) => `<button class="ink-ic" data-ink="${k}" title="${label}" aria-label="${label}" ${attr || ""}>${inkSvg(icon || k)}</button>`;
+  const cols = tl === "hl" ? INK_HL.map(c => dot(c, ink_.hc === c, `data-ink="hcol" data-c="${c}"`)).join("")
+    : tl === "erase" ? sizes(INK_ER, ink_.er, "er") : penCols;
+  const opt = tl === "erase" ? "" : `<button class="ink-ic ink-more ${ink_.panel ? "on" : ""}" data-ink="opt" title="Optionen" aria-label="Optionen" aria-expanded="${ink_.panel}">${tl === "pen" ? `<i class="ink-w" style="width:${Math.max(4, ink_.pw / 4)}px;height:${Math.max(4, ink_.pw / 4)}px;background:${inkCol(ink_.col)}"></i>` : tl === "hl" ? `<i class="ink-w" style="width:${ink_.hw / 9}px;height:${Math.max(6, ink_.hw / 18)}px;border-radius:3px;background:${inkCol(ink_.hc)}"></i>` : ""}${inkSvg("more")}</button>`;
+  const panel = !ink_.panel || tl === "erase" ? "" : `<div class="ink-panel" role="dialog" aria-label="Optionen">
+    <div class="row ink-ph"><b>${({pen: "Stift", hl: "Marker", text: "Text", stamp: "Stempel"})[tl]}</b><button class="ink-ic" data-ink="pclose" aria-label="Optionen schliessen">✕</button></div>
+    ${tl === "pen" ? sizes(INK_PW, ink_.pw, "pw", v => `<i class="ink-w" style="width:${Math.max(4, v / 4)}px;height:${Math.max(4, v / 4)}px;background:${inkCol(ink_.col)}"></i>`)
+    : tl === "hl" ? sizes(INK_HW, ink_.hw, "hw")
+    : tl === "text" ? `<div class="row" style="gap:6px;align-items:center"><button class="ghost" data-ink="tdn" aria-label="Text kleiner">A−</button><input type="range" min="140" max="900" step="10" value="${selTx ? ink_.sel.s : ink_.tsz}" data-ink-r aria-label="Textgrösse"><button class="ghost" data-ink="tup" aria-label="Text grösser">A+</button></div>
+      <div class="tiny muted" style="margin-top:6px">${selTx ? "Farbe und Grösse gelten für den markierten Text." : "Auf die Seite tippen und schreiben. Text antippen, um ihn zu ändern."}</div>`
+    : `<div class="ink-grid">${INK_ST.map(([sym, t]) => `<button class="${ink_.stamp === sym ? "on" : ""}" data-ink="stp" data-v="${esc(sym)}" aria-label="Stempel ${esc(sym)}" style="color:${inkCol(ink_.col)}">${inkStampHtml(sym, t)}</button>`).join("")}</div>
+      <div class="row" style="margin-top:8px;align-items:center;gap:8px">${sizes(INK_SS, ink_.ssz, "ssz")}</div>
+      <div class="tiny muted" style="margin-top:6px">Auf die Seite tippen, um «${esc(st[0])}» zu setzen. Löschen mit dem Radierer.</div>`}
+    ${ink_.stylus ? `<div class="tiny muted" style="margin-top:8px">Doppeltipp mit dem Finger auf die Seite: Stift ↔ Radierer.</div>` : ""}</div>`;
   el.hidden = false;
-  el.innerHTML = `<div class="row ink-row">
+  el.innerHTML = `<div class="ink-bar">
     <select id="pvInkS" aria-label="Notizen für">${pv.sid ? "" : `<option value="">Notizen für …</option>`}${list.map(s => `<option value="${s.id}" ${s.id === pv.sid ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select>
-    <div class="seg ink-tools">
-      <button class="${tl === "pen" ? "on" : ""}" data-ink="pen" title="Stift"><i class="ink-dot" style="background:${inkCol(ink_.col)}"></i>Stift</button>
-      <button class="${tl === "hl" ? "on" : ""}" data-ink="hl" title="Textmarker"><i class="ink-dot hl" style="background:${inkCol(ink_.hc)}"></i>Marker</button>
-      <button class="${tl === "text" ? "on" : ""}" data-ink="text" title="Text"><b class="ink-tx" style="color:${inkCol(ink_.col)}">T</b>Text</button>
-      <button class="${tl === "erase" ? "on" : ""}" data-ink="erase" title="Radierer">⌫ Radierer</button></div>
-    <button data-ink="undo" ${ink_.undo.length ? "" : "disabled"}>Rückgängig</button>
-    <button class="ghost" data-ink="hide">${ink_.hide ? "Einblenden" : "Ausblenden"}</button>
-    <button class="ghost" data-ink="print">Drucken</button>
-    <button class="ghost del" data-ink="clear">Seite leeren</button>
-    <button class="pri" data-ink="done">Fertig</button></div>
-    <div class="row ink-opt">${opts}</div>
-    ${!pv.sid ? `<div class="small muted" style="margin-top:6px">Wähle, für wen die Notizen gelten. Sie erscheinen, wenn du das Heft bei dieser Person öffnest.</div>`
-      : !ink_.stylus ? `<div class="small muted" style="margin-top:6px">Mit dem Apple Pencil schreiben, mit dem Finger blättern und scrollen. Solange kein Stift erkannt ist, zeichnet auch der Finger.</div>` : ""}`;
+    <span class="ink-sep"></span>
+    ${tool("pen", "Stift", inkSvg(0, `<path d="M5 19L19 5" stroke="${inkCol(ink_.col)}" stroke-width="2.8" stroke-linecap="round"/>`))}
+    ${tool("hl", "Marker", inkSvg(0, `<path d="M6 18L18 6" stroke="${inkCol(ink_.hc)}" stroke-width="7.5" stroke-linecap="round" opacity=".85"/>`))}
+    ${tool("text", "Text", `<b class="ink-tx" style="color:${inkCol(ink_.col)}">A</b>`)}
+    ${tool("stamp", "Stempel", `<span style="color:${inkCol(ink_.col)}">${inkStampHtml(st[0].length > 3 ? "mf" : st[0], st.length > 1 ? st[1] : "")}</span>`)}
+    ${tool("erase", "Radierer", inkSvg("erase"))}
+    <span class="ink-sep"></span>
+    <div class="ink-cols">${cols}</div>${opt}
+    <span class="ink-fill"></span><div class="ink-right">
+    ${ic("undo", "Rückgängig", ink_.undo.length ? "" : "disabled")}${ic("redo", "Wiederholen", ink_.redo.length ? "" : "disabled")}
+    <span class="ink-sep"></span>
+    <button class="ink-ic ${ink_.hide ? "on" : ""}" data-ink="hide" title="${ink_.hide ? "Notizen einblenden" : "Notizen ausblenden"}" aria-label="${ink_.hide ? "Notizen einblenden" : "Notizen ausblenden"}">${inkSvg(ink_.hide ? "eyeOff" : "eye")}</button>${ic("print", "Seite drucken")}${ic("clear", "Seite leeren", "", "trash")}
+    <button class="ink-ic pri" data-ink="done" title="Fertig" aria-label="Fertig">${inkSvg("ok")}</button></div>
+  </div>${panel}
+    ${!pv.sid ? `<div class="small muted ink-hint">Wähle, für wen die Notizen gelten. Sie erscheinen, wenn du das Heft bei dieser Person öffnest.</div>`
+      : !ink_.stylus ? `<div class="small muted ink-hint">Mit dem Apple Pencil schreiben, mit dem Finger blättern und scrollen. Solange kein Stift erkannt ist, zeichnet auch der Finger.</div>` : ""}`;
 }
 // Farbe und Grösse: beim Text-Werkzeug auf den markierten Text, sonst für die nächsten Notizen
 const inkSelTx = () => ink_.tool === "text" && ink_.sel && !ink_.edit && (inkList(false) || []).includes(ink_.sel) ? ink_.sel : null;
-function inkSty(s, ch){ const k = inkKey(); ink_.undo.push({k, pg: pv.p, sty: s, old: {c: s.c, s: s.s}}); Object.assign(s, ch); inkSave(k); }
+function inkSty(s, ch){ const k = inkKey(); inkPush({k, pg: pv.p, sty: s, old: {c: s.c, s: s.s}}); Object.assign(s, ch); inkSave(k); }
 function inkSetCol(c){ ink_.col = c; inkPrefSave(); const s = inkSelTx(); if (s && s.c !== c) inkSty(s, {c}); }
 function inkSetSize(v, commit){
   const s = inkSelTx();
   if (!s){ ink_.tsz = v; inkPrefSave(); return; }
   if (!ink_.styPend || ink_.styPend.s !== s) ink_.styPend = {s, old: {c: s.c, s: s.s}};
-  s.s = v; if (commit){ const k = inkKey(); ink_.undo.push({k, pg: pv.p, sty: s, old: ink_.styPend.old}); ink_.styPend = null; inkSave(k); }
+  s.s = v; if (commit){ const k = inkKey(); inkPush({k, pg: pv.p, sty: s, old: ink_.styPend.old}); ink_.styPend = null; inkSave(k); }
 }
 $("pvInk").addEventListener("input", e => {
   if ("inkR" in e.target.dataset){ inkSetSize(+e.target.value, false); inkReq(); }
@@ -3930,16 +3988,17 @@ $("pvInk").addEventListener("change", e => {
   if ("inkR" in e.target.dataset){ inkSetSize(+e.target.value, true); inkBar(); inkDraw(); return; }
   if ("inkOwn" in e.target.dataset){ inkSetCol(e.target.value); inkBar(); inkDraw(); return; }
   if (e.target.id !== "pvInkS") return;
-  pv.sid = e.target.value || null; pv.lit = null; $("pvHere").hidden = true; ink_.undo = []; inkBar(); inkDraw();
+  pv.sid = e.target.value || null; pv.lit = null; $("pvHere").hidden = true; ink_.undo = []; ink_.redo = []; inkBar(); inkDraw();
 });
 $("pvInk").addEventListener("click", e => {
   const b = e.target.closest("[data-ink]"); if (!b) return;
   const k = inkKey();
   switch (b.dataset.ink){
-    case "pen": ink_.tool = "pen"; ink_.hide = false; break;
-    case "text": ink_.tool = "text"; ink_.hide = false; break;
-    case "hl": ink_.tool = "hl"; ink_.hide = false; break;
-    case "erase": ink_.tool = "erase"; ink_.hide = false; break;
+    case "pen": case "hl": case "text": case "erase": case "stamp": { const t = b.dataset.ink; if (ink_.tool === t && t !== "erase") ink_.panel = !ink_.panel; else { ink_.tool = t; ink_.panel = t === "stamp"; } ink_.hide = false; break; }
+    case "opt": ink_.panel = !ink_.panel; break;
+    case "pclose": ink_.panel = false; break;
+    case "stp": ink_.stamp = b.dataset.v; inkPrefSave(); break;
+    case "ssz": ink_.ssz = +b.dataset.v; inkPrefSave(); break;
     case "col": inkSetCol(b.dataset.c); break;
     case "hcol": ink_.hc = b.dataset.c; inkPrefSave(); break;
     case "pw": ink_.pw = +b.dataset.v; inkPrefSave(); break;
@@ -3948,21 +4007,32 @@ $("pvInk").addEventListener("click", e => {
     case "tup": case "tdn": { const s = inkSelTx(), cur = s ? s.s : ink_.tsz, v = Math.max(140, Math.min(900, cur + (b.dataset.ink === "tup" ? 40 : -40))); inkSetSize(v, true); break; }
     case "print": pvPrint(); return;
     case "hide": ink_.hide = !ink_.hide; break;
-    case "done": txClose(); ink_.on = false; break;
+    case "done": txClose(); ink_.on = false; ink_.panel = false; break;
     case "undo": {
       const u = ink_.undo.pop(); if (!u) break;
       if (u.k !== k) break;
       if (u.pg !== pv.p){ ink_.undo.push(u); pvGo(u.pg); return; }
       const list = inkList(true);
       if (u.add){ const i = list.indexOf(u.add); if (i >= 0) list.splice(i, 1); }
-      if (u.edit) u.edit.text = u.old;
-      if (u.sty) Object.assign(u.sty, u.old);
+      if (u.edit){ u.neu = u.edit.text; u.edit.text = u.old; }
+      if (u.sty){ u.neu = {c: u.sty.c, s: u.sty.s}; Object.assign(u.sty, u.old); }
       if (u.del) list.push(...u.del);
-      inkSave(k); break;
+      ink_.redo.push(u); inkSave(k); break;
+    }
+    case "redo": {
+      const u = ink_.redo.pop(); if (!u) break;
+      if (u.k !== k) break;
+      if (u.pg !== pv.p){ ink_.redo.push(u); pvGo(u.pg); return; }
+      const list = inkList(true);
+      if (u.add && !list.includes(u.add)) list.push(u.add);
+      if (u.edit) u.edit.text = u.neu;
+      if (u.sty) Object.assign(u.sty, u.neu);
+      if (u.del) for (const x of u.del){ const i = list.indexOf(x); if (i >= 0) list.splice(i, 1); }
+      ink_.undo.push(u); inkSave(k); break;
     }
     case "clear": {
       const list = inkList(false); if (!list || !list.length){ toast("Auf dieser Seite gibt es keine Notizen."); return; }
-      ask("Alle Notizen auf dieser Seite löschen?", "Löschen", () => { const del = list.splice(0); ink_.undo.push({k, pg: pv.p, del}); inkSave(k); inkBar(); inkDraw(); });
+      ask("Alle Notizen auf dieser Seite löschen?", "Löschen", () => { const del = list.splice(0); inkPush({k, pg: pv.p, del}); inkSave(k); inkBar(); inkDraw(); });
       return;
     }
   }
@@ -3989,9 +4059,20 @@ $("pvInk").addEventListener("click", e => {
   };
   I.addEventListener("pointerdown", e => {
     if (e.pointerType === "pen") noteStylus();
+    if (e.pointerType === "touch" && ink_.on && ink_.stylus && !ink_.hide && inkKey()){
+      if (!e.isPrimary){ ink_.tap = null; return; }
+      const t = performance.now(), l = ink_.tap; ink_.tap = {t, x: e.clientX, y: e.clientY};
+      if (l && t - l.t < 380 && Math.hypot(e.clientX - l.x, e.clientY - l.y) < 40){ ink_.tap = null; inkSwap(); }
+      return;
+    }
     if (!allowed(e) || (e.pointerType === "mouse" && e.button !== 0)) return;
     e.preventDefault(); try { I.setPointerCapture(e.pointerId); } catch(err) {}
     if (ink_.edit){ e.preventDefault(); txClose(); return; }   // Tippen neben den Text beendet die Eingabe
+    if (ink_.tool !== "stamp" && ink_.panel){ ink_.panel = false; inkBar(); }
+    if (ink_.tool === "stamp"){ const p = pt(e), k = inkKey(), [sym, st] = INK_ST.find(x => x[0] === ink_.stamp) || INK_ST[4], cv = $("pvI");
+      const s = {t: "tx", c: ink_.col, x: p[0], y: p[1], s: ink_.ssz, text: sym, pts: [p[0], p[1]], w: 0}; if (st) s.st = st;
+      const bx = txBox(s, cv.width, cv.height); s.x = Math.max(0, Math.round(p[0] - bx.w / 2)); s.y = Math.max(0, Math.round(p[1] - bx.h / 2));
+      inkList(true).push(s); inkPush({k, pg: pv.p, add: s}); inkSave(k); inkBar(); inkDraw(); return; }
     if (ink_.tool === "text"){ e.preventDefault(); const p = pt(e), hit = txHit(p); ink_.sel = null;
       if (hit) txOpen(hit, false); else txOpen({t: "tx", c: ink_.col, x: p[0], y: Math.max(0, p[1] - Math.round(ink_.tsz * $("pvI").width / $("pvI").height / 2)), s: ink_.tsz, text: "", pts: [p[0], p[1]], w: 0}, true);
       return; }
@@ -4015,9 +4096,8 @@ $("pvInk").addEventListener("click", e => {
   const end = e => {
     if (pv.drawing !== e.pointerId) return;
     pv.drawing = false; ink_.ePos = null; const k = inkKey();
-    if (ink_.cur){ const s = ink_.cur; ink_.cur = null; inkList(true).push(s); ink_.undo.push({k, pg: pv.p, add: s}); inkSave(k); }
-    if (ink_.erased){ if (ink_.erased.length){ ink_.undo.push({k, pg: pv.p, del: ink_.erased}); inkSave(k); } ink_.erased = null; }
-    if (ink_.undo.length > 100) ink_.undo.shift();
+    if (ink_.cur){ const s = ink_.cur; ink_.cur = null; inkList(true).push(s); inkPush({k, pg: pv.p, add: s}); inkSave(k); }
+    if (ink_.erased){ if (ink_.erased.length){ inkPush({k, pg: pv.p, del: ink_.erased}); inkSave(k); } ink_.erased = null; }
     inkBar(); inkDraw();
   };
   I.addEventListener("pointerup", end); I.addEventListener("pointercancel", end);
