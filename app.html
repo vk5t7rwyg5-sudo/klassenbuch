@@ -143,7 +143,7 @@ button:disabled{opacity:.4;cursor:default}
 .gn summary b{white-space:nowrap}.gn summary span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gn[open] summary span{display:none}
 .gn summary::before{content:"▸";color:var(--tx3)}.gn[open] summary::before{content:"▾"}
 .gn textarea{display:block;margin:0 14px 14px;width:calc(100% - 28px);font-size:16px;line-height:1.5}
-.gm{display:grid;gap:8px}.gm-r{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr) minmax(0,1.6fr) auto;gap:6px;align-items:center}
+.gm{display:grid;gap:8px}.gm-b{display:flex;gap:2px}.gm-b button{padding-left:8px;padding-right:8px}.gm-r{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr) minmax(0,1.6fr) auto;gap:6px;align-items:center}
 .gm-h{font-size:12px;color:var(--tx2);text-transform:uppercase;letter-spacing:.05em}
 @media (max-width:900px){.gm-r{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;padding-bottom:8px;border-bottom:1px solid var(--bd)}.gm-r>:nth-child(1){grid-column:1/3}.gm-r>:nth-child(6){grid-row:1;grid-column:3}.gm-r>:nth-child(2),.gm-r>:nth-child(4){grid-column:1}.gm-r>:nth-child(3),.gm-r>:nth-child(5){grid-column:2}.gm-h{display:none}}
 @media (max-width:520px){.gm-r{grid-template-columns:minmax(0,1fr) auto}.gm-r>:nth-child(1){grid-column:1}.gm-r>:nth-child(6){grid-column:2}.gm-r>:nth-child(n+2):nth-child(-n+5){grid-column:1/3}}
@@ -300,6 +300,7 @@ kbBuntApply();</script>
 <main id="app" class="gut"><div class="empty"><h2>Klassenbuch wird geladen</h2><p class="muted">Deine Daten werden geholt.</p></div></main>
 <input type="file" id="fileIn" accept=".json,application/json" hidden>
 <dialog id="dlg"><p id="dlgText" style="margin-top:0"></p><div class="row" style="justify-content:flex-end"><button id="dlgNo">Abbrechen</button><button id="dlgYes" class="pri">OK</button></div></dialog>
+<dialog id="dlgMv"><p id="mvText" style="margin-top:0"></p><label for="mvZiel">Ziel</label><select id="mvZiel"></select><div id="mvNeuW" hidden style="margin-top:8px"><label for="mvNeu">Name der neuen Gruppe</label><input id="mvNeu"></div><label for="mvWann" style="margin-top:8px">Wann</label><select id="mvWann"></select><input id="mvAb" type="date" hidden style="margin-top:6px" aria-label="Datum"><p class="tiny">Bisherige Lektionen bleiben bei der alten Gruppe.</p><div class="row" style="justify-content:flex-end"><button id="mvNo">Abbrechen</button><button id="mvYes" class="pri">Verschieben</button></div></dialog>
 <div id="toast" hidden></div>
 <div id="mp" hidden role="region" aria-label="Aufnahme"><div class="mp-bar"><b id="mpT"></b><a id="mpOpen" target="_blank" rel="noopener"></a><button class="ghost" data-mp="x" aria-label="Player schliessen">✕</button></div><div id="mpL"></div><div id="mpF"></div></div>
 <input type="file" id="pdfIn" accept="application/pdf,.pdf" multiple hidden><input type="file" id="stvIn" accept=".xlsx" hidden><input type="file" id="replIn" accept="application/pdf,.pdf" multiple hidden><input type="file" id="audIn" accept=".zip,application/zip,audio/*,.mp3,.m4a,.wav" multiple hidden>
@@ -971,7 +972,7 @@ function vDatenApp(){
     return;
   }
   app.innerHTML = `<h2>Einstellungen</h2>${rkCard()}<div class="grid set-g">${groups.map(([k, t, ic, sum, warn]) => `<a class="card set-t" href="#daten-${k}"><span class="set-i">${svg(ic)}</span><span class="set-x"><b>${t}</b><span class="small">${esc(sum)}</span>${warn ? `<span class="badge b-wa">${esc(warn)}</span>` : ""}</span><span class="set-c" aria-hidden="true">›</span></a>`).join("")}</div>
-  <p class="tiny" style="margin-top:20px">Klassenbuch · App-Version 2026.12.03-1806 · <a href="index.html#start">Startseite</a> · <a href="anleitung.html">Anleitung</a> · <a href="rechtliches.html" target="_blank" rel="noopener">Datenschutz und Nutzungsbedingungen</a></p>`;
+  <p class="tiny" style="margin-top:20px">Klassenbuch · App-Version 2026.12.07-1446 · <a href="index.html#start">Startseite</a> · <a href="anleitung.html">Anleitung</a> · <a href="rechtliches.html" target="_blank" rel="noopener">Datenschutz und Nutzungsbedingungen</a></p>`;
 }
 function acErr(e){
   const c = e && e.code;
@@ -1075,8 +1076,14 @@ async function plTok(k){ return hex(await crypto.subtle.digest("SHA-256", te.enc
 async function plEnc(k, o){ const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({name: "AES-GCM", iv}, await plK(k), te.encode(JSON.stringify(o)))), u = new Uint8Array(12 + ct.length); u.set(iv); u.set(ct, 12); return b64(u); }
 async function plDec(k, s){ const u = unb64(s); return JSON.parse(td.decode(await crypto.subtle.decrypt({name: "AES-GCM", iv: u.subarray(0, 12)}, await plK(k), u.subarray(12)))); }
 
+/* Geplante Gruppenwechsel (x.mv, siehe gmMove): Die Planung gilt fürs nächste Semester, also mit der künftigen Zusammensetzung */
+const plMembers = s => [...gMembers(s).filter(x => x.name && !x.mv),
+  ...db.students.flatMap(g => g.typ === "Gruppe" && g !== s ? gMembers(g).filter(x => x.name && x.mv && x.mv.to === "g:" + s.id) : [])];
+const plGone = s => s.typ === "Gruppe" && gMembers(s).some(x => x.mv) && !plMembers(s).length;
+const plPick = () => sorted().filter(s => !plGone(s));
 function plPeople(s){
-  const m = s.typ === "Gruppe" ? gMembers(s).filter(x => x.name) : [];
+  if (plGone(s)) return [];
+  const m = s.typ === "Gruppe" ? plMembers(s) : [];
   return m.length ? m.map(x => ({m: x.name, label: plFirst(x.name), mail: x.mail || ""})) : [{m: "", label: plFirst(s.name), mail: s.mail || ""}];
 }
 const plWins = (r, s) => r.fenster.filter(w => w.von && w.bis && plM(w.von) < plM(w.bis) && (!w.schule || w.schule === s.schule));
@@ -1086,7 +1093,7 @@ function plNew(){
   const fen = {};
   for (const s of sorted()){ if (!s.tag || !s.zeit || isFrei(s)) continue; const k = s.tag + "|" + (s.schule || ""), a = plM(s.zeit), e = a + (s.dauer || 30); if (!fen[k]) fen[k] = {tag: s.tag, von: a, bis: e, schule: s.schule || ""}; fen[k].von = Math.min(fen[k].von, a); fen[k].bis = Math.max(fen[k].bis, e); }
   const r = {id: uid(), titel: "Nächstes Semester", lp: (db.rechnung && db.rechnung.name) || "", frist: iso(addDays(new Date(), 14)), raster: 30, wechsel: 15, pause: 0, hinweis: "",
-    fenster: Object.values(fen).sort((a, b) => a.tag - b.tag || a.von - b.von).map(w => ({...w, von: plT(w.von), bis: plT(w.bis)})), sids: sorted().filter(s => !isFrei(s)).map(s => s.id), links: {}, assign: {}, sent: 0, shared: false, dirty: false};
+    fenster: Object.values(fen).sort((a, b) => a.tag - b.tag || a.von - b.von).map(w => ({...w, von: plT(w.von), bis: plT(w.bis)})), sids: plPick().filter(s => !isFrei(s)).map(s => s.id), links: {}, assign: {}, sent: 0, shared: false, dirty: false};
   if (!r.fenster.length) r.fenster.push({tag: 1, von: "13:00", bis: "18:00", schule: ""});
   (db.planung ||= []).push(r); pl.id = r.id; save(); render();
 }
@@ -1262,7 +1269,7 @@ function vPlanung(){
     <div style="margin-top:10px"><label for="pl-hi">Hinweis an die Familien (freiwillig)</label><textarea id="pl-hi" data-plf="hinweis">${esc(r.hinweis)}</textarea></div>
     <h3>Deine Unterrichtszeiten</h3><div class="pl-l">${r.fenster.map((w, i) => `<div class="pl-w"><select aria-label="Tag" data-plw="${i}:tag" data-num>${TAGE.map((t, n) => n ? `<option value="${n}" ${w.tag === n ? "selected" : ""}>${t}</option>` : "").join("")}</select><input type="time" aria-label="Von" data-plw="${i}:von" value="${esc(w.von)}"><input type="time" aria-label="Bis" data-plw="${i}:bis" value="${esc(w.bis)}"><select aria-label="Schule" data-plw="${i}:schule">${schOpts(w.schule)}</select><button class="ghost del small" data-pl="winDel" data-v="${i}" aria-label="Zeit entfernen">✕</button></div>`).join("")}</div>
     <button class="small" style="margin-top:8px" data-pl="winAdd">Zeit hinzufügen</button>`;
-  const picks = `<div class="row" style="margin-bottom:8px"><button class="small" data-pl="all">Alle</button><button class="small" data-pl="none">Keine</button></div><div class="row">${sorted().map(s => `<button class="chip ${r.sids.includes(s.id) ? "on" : ""}" data-pl="tog" data-v="${s.id}">${esc(s.name)} <span class="num tiny">${s.dauer || 30}′</span></button>`).join("")}</div>`;
+  const picks = `<div class="row" style="margin-bottom:8px"><button class="small" data-pl="all">Alle</button><button class="small" data-pl="none">Keine</button></div><div class="row">${sorted().map(s => `<button class="chip ${r.sids.includes(s.id) ? "on" : ""}" data-pl="tog" data-v="${s.id}">${esc(s.name)} <span class="num tiny">${s.dauer || 30}′</span>${s.ab && s.ab > today() ? ` <span class="tiny">neu ab ${fmt(s.ab, 1)}</span>` : plGone(s) ? ` <span class="tiny">aufgelöst</span>` : ""}</button>`).join("")}</div>`;
   const stat = e => e.links.map(l => { const a = ans[l.k], name = e.links.length > 1 ? esc(l.label) : "", mail = e.links.length > 1 ? (plPeople(e.s).find(p => p.m === l.m) || {}).mail : e.s.mail;
     const body = `Hallo\n\nBitte trage bis ${fmt(r.frist, 1)} ein, wann ${l.label} im ${r.titel} Zeit für den Unterricht hat:\n${plUrl(l.k)}\n\nDer Link ist persönlich. Bitte nicht weiterleiten.\n\nLiebe Grüsse\n${r.lp}`;
     return `<div class="row small"><span class="badge ${a ? (a.u ? "b-wa" : "b-ok") : "b-gr"}">${a ? (a.u ? "Plan offen" : "✓ eingetragen") : "fehlt"}</span>${name ? `<span>${name}</span>` : ""}<span class="sp"></span><button class="ghost small" data-pl="copy" data-v="${esc(l.k)}">Link kopieren</button>${mail ? `<a class="btn ghost small" style="border-color:transparent" href="mailto:${esc(mail)}?subject=${encodeURIComponent(r.titel + ": Unterrichtszeiten")}&body=${encodeURIComponent(body)}">E-Mail</a>` : ""}</div>`; }).join("");
@@ -1311,7 +1318,7 @@ document.addEventListener("click", ev => {
     case "open": pl.id = v; pl.sel = null; render(); break;
     case "back": pl.id = null; pl.sel = null; render(); break;
     case "tog": r.sids = r.sids.includes(v) ? r.sids.filter(x => x !== v) : [...r.sids, v]; touch(); break;
-    case "all": r.sids = sorted().map(s => s.id); touch(); break;
+    case "all": r.sids = plPick().map(s => s.id); touch(); break;
     case "none": r.sids = []; touch(); break;
     case "winAdd": { const l = r.fenster[r.fenster.length - 1]; r.fenster.push(l ? {...l} : {tag: 1, von: "13:00", bis: "18:00", schule: ""}); touch(); break; }
     case "winDel": r.fenster.splice(+v, 1); touch(); break;
@@ -1363,7 +1370,7 @@ function calIcs(){
   const sum = s => nm ? "Lektion: " + s.name : "Lektion";
   for (const s of sorted()){
     if (isFrei(s)) continue; if (!s.tag) continue;
-    const z = calT(s.zeit); let d0 = parse(from); while (((d0.getDay() + 6) % 7) + 1 !== s.tag) d0 = addDays(d0, 1);
+    const z = calT(s.zeit); let d0 = parse(s.ab && s.ab > from ? s.ab : from); while (((d0.getDay() + 6) % 7) + 1 !== s.tag) d0 = addDays(d0, 1);
     const ex = []; for (let d = d0; iso(d) <= to; d = addDays(d, 7)){ const ds = iso(d), l = db.lessons.find(x => x.sid === s.id && x.datum === ds); if (ferienAm(ds, s) || (l && l.status === "ausgefallen")) ex.push(ds); }
     const a = ["UID:kb-" + s.id + "@klassen-buch.ch", "SUMMARY:" + calEsc(sum(s))];
     if (z){
@@ -1753,13 +1760,14 @@ const hasNote = l => !!(l.inhalt || l.aufgaben || l.warmup || l.notiz || hnHas(l
 function weekList(mon){
   const a = iso(mon), b = iso(addDays(mon, 6)), t = today(), out = [];
   for (const s of sorted()){
+    if (s.ab && s.ab > b) continue;
     if (isFrei(s)){
       const ls = db.lessons.filter(l => l.sid === s.id && l.datum >= a && l.datum <= b);
       ls.forEach(l => out.push({s, d: l.datum, z: l.zeit || s.zeit || "", w: wdOf(l.datum), frei: true}));
       // Ohne Lektion in dieser Woche: trotzdem anzeigen; die Lektion entsteht beim ersten Eintrag
       if (!ls.length){ const fd = freiDate[s.id]; out.push({s, d: fd && fd >= a && fd <= b ? fd : t >= a && t <= b ? t : a, z: s.zeit || "", w: 8, frei: true, neu: true}); }
     }
-    else { const d = lessonDate(s, mon); if (!ferienAm(d, s)) out.push({s, d, z: s.zeit || "", w: s.tag || 0}); }
+    else { const d = lessonDate(s, mon); if (s.ab && d < s.ab) continue; if (!ferienAm(d, s)) out.push({s, d, z: s.zeit || "", w: s.tag || 0}); }
   }
   return out.sort((x, y) => (x.w || 9) - (y.w || 9) || (x.z || "99").localeCompare(y.z || "99") || x.s.name.localeCompare(y.s.name));
 }
@@ -2096,8 +2104,71 @@ function gruppeCard(s){
       <input data-gm="${i}:tel" type="tel" value="${esc(x.tel)}" placeholder="079 123 45 67" aria-label="Telefon">
       <input data-gm="${i}:mail" type="email" value="${esc(x.mail)}" placeholder="name@mail.ch" aria-label="E-Mail">
       <input data-gm="${i}:adresse" value="${esc(x.adresse)}" placeholder="Strasse, PLZ Ort" aria-label="Adresse">
-      <button class="ghost del" data-a="gmDel" data-i="${i}" aria-label="Mitglied entfernen">×</button></div>`).join("")}
-  </div><div class="row" style="margin-top:10px"><button data-a="gmAdd">Kind hinzufügen</button></div></div>`;
+      <span class="gm-b"><button class="ghost" data-a="gmMv" data-i="${i}" title="In andere Gruppe verschieben" aria-label="${esc(x.name || "Kind")} verschieben">⇄</button><button class="ghost del" data-a="gmDel" data-i="${i}" aria-label="Mitglied entfernen">×</button></span></div>`).join("")}
+  </div>${gmPlan(s)}<div class="row" style="margin-top:10px"><button data-a="gmAdd">Kind hinzufügen</button></div></div>`;
+}
+/* Ein Kind aus einer Gruppe in eine andere, eine neue Gruppe oder als Einzelperson verschieben.
+   Sofort oder geplant: Mitglied bekommt x.mv = {ab, to: "g:<sid>" | "x", neu: <sid>}; gmDue() führt es am Stichtag aus.
+   Neue Gruppe / Einzelperson entstehen sofort mit s.ab (weekList zeigt sie erst ab diesem Datum). */
+function semStart(){ const t = today(), y = +t.slice(0, 4), mo = d => { while (d.getDay() !== 1) d = addDays(d, 1); return iso(d); };
+  return [mo(new Date(y, 1, 1)), mo(new Date(y, 7, 10)), mo(new Date(y + 1, 1, 1))].find(d => d > t); }
+const gmSync = g => { g.mitglieder = gMembers(g).map(y => y.name).filter(Boolean).join(", "); };
+function gmDue(){
+  const t = today(); let ch = 0;
+  for (const s of db.students.slice()) if (s.typ === "Gruppe" && Array.isArray(s.members)) for (let i = s.members.length - 1; i >= 0; i--){
+    const x = s.members[i], mv = x.mv; if (!mv || !mv.ab || mv.ab > t) continue;
+    delete x.mv; s.members.splice(i, 1); gmSync(s); ch = 1;
+    const g = mv.to && mv.to.startsWith("g:") ? S(mv.to.slice(2)) : null; if (g){ const gm = gMembers(g); gm.push(x); g.members = gm; gmSync(g); }
+  }
+  if (ch) save();
+}
+function gmMove(s, i){
+  const m = gMembers(s), x = m[i]; if (!x) return;
+  const nm = x.name || "Dieses Kind", gs = db.students.filter(g => g.typ === "Gruppe" && g.id !== s.id && g.aktiv !== false)
+    .sort((a, b) => (a.schule === s.schule ? 0 : 1) - (b.schule === s.schule ? 0 : 1) || (a.name || "").localeCompare(b.name || "", "de"));
+  const d = $("dlgMv"), sel = $("mvZiel"), neu = $("mvNeu"), w = $("mvNeuW"), wann = $("mvWann"), ab = $("mvAb"), sem = semStart();
+  $("mvText").textContent = `${nm} aus «${s.name}» verschieben:`;
+  sel.innerHTML = gs.map(g => `<option value="g:${g.id}">${esc(g.name)}${g.schule && g.schule !== s.schule ? " · " + esc(g.schule) : ""}${g.ab && g.ab > today() ? " · ab " + fmt(g.ab, 1) : ""}</option>`).join("")
+    + `<option value="ng">Neue Gruppe …</option><option value="e">Als Einzelperson</option>`;
+  if (!gs.length) sel.value = "ng";
+  wann.innerHTML = `<option value="sem">Ab neuem Semester (${TG(1)} ${fmt(sem, 1)})</option><option value="d">Ab Datum …</option><option value="now">Sofort</option>`;
+  ab.value = sem; neu.value = s.name + " 2";
+  const upd = () => { w.hidden = sel.value !== "ng"; ab.hidden = wann.value !== "d"; }; sel.onchange = wann.onchange = upd; upd();
+  $("mvNo").onclick = () => d.close();
+  $("mvYes").onclick = () => {
+    const v = sel.value; if (v === "ng" && !neu.value.trim()){ neu.focus(); return; }
+    const dt = wann.value === "now" ? "" : wann.value === "sem" ? sem : ab.value; if (wann.value === "d" && !/^\d{4}-\d\d-\d\d$/.test(dt)){ ab.focus(); return; }
+    const later = dt && dt > today(); d.close();
+    const base = () => ({id: uid(), schule: s.schule, mitglieder: "", tag: 0, zeit: "", dauer: s.dauer || 30, stufe: s.stufe || "Unterstufe",
+      instrumente: (s.instrumente || []).slice(), msStufe: s.msStufe || "1", msInstr: s.msInstr, seit: dt || today(),
+      eltern: "", tel: "", mail: "", adresse: "", kontakt: "", bemerkung: "", lp: JSON.parse(JSON.stringify(s.lp || {})), aktiv: true, ...(later ? {ab: dt} : {})});
+    const {mv: _, ...cx} = x; let t = null, msg;
+    if (v.startsWith("g:")) t = S(v.slice(2));
+    else if (v === "ng"){ t = Object.assign(base(), {name: neu.value.trim(), typ: "Gruppe", members: [cx], mitglieder: x.name || "", stammblatt: {}}); db.students.push(t); }
+    else { const {name, eltern, tel, mail, adresse, kontakt, geburt, info} = x;
+      t = Object.assign(base(), {name: name || "Neue Person", typ: "Einzel", eltern: eltern || "", tel: tel || "", mail: mail || "", adresse: adresse || "", kontakt: kontakt || kJoin(x),
+        stammblatt: Object.assign({}, geburt ? {geburt} : {}, info ? {sonstiges: info} : {})}); db.students.push(t); }
+    const ziel = v === "e" ? "eine Einzelperson" : `in «${t.name}»`;
+    if (later){ x.mv = {ab: dt, to: v.startsWith("g:") ? v : "x", ...(v.startsWith("g:") ? {} : {neu: t.id})}; s.members = m;
+      msg = `${nm} bleibt bis ${fmt(iso(addDays(parse(dt), -1)), 1)} in «${s.name}» und ist ab ${fmt(dt, 1)} ${ziel}.`; }
+    else { m.splice(i, 1); s.members = m; gmSync(s); if (v.startsWith("g:")){ const tm = gMembers(t); tm.push(cx); t.members = tm; gmSync(t); }
+      msg = `${nm} ist jetzt ${ziel}.`; }
+    if (v !== "g:" + (t && t.id) && !t.tag && !isFrei(t)) msg += " Trag noch Tag und Zeit ein.";
+    save(); toast(msg); if (v.startsWith("g:") || later) render(); else location.hash = "s-" + t.id;
+  };
+  try { d.showModal(); } catch(e) { d.setAttribute("open", ""); }
+}
+function gmUndo(s, i){
+  const x = gMembers(s)[i]; if (!x || !x.mv) return; const mv = x.mv, t = mv.neu && S(mv.neu); delete x.mv;
+  if (t){ const leer = !db.lessons.some(l => l.sid === t.id);
+    if (t.typ === "Gruppe"){ t.members = gMembers(t).filter(y => y.name !== x.name); gmSync(t); }
+    if (leer && (t.typ !== "Gruppe" || !t.members.length)) db.students = db.students.filter(y => y !== t); }
+  save(); render();
+}
+function gmPlan(s){
+  const out = gMembers(s).map((x, i) => x.mv ? `<div class="row small" style="gap:8px"><span>${esc(x.name || "Kind")} → ${x.mv.to === "x" ? ((S(x.mv.neu) || {}).typ === "Gruppe" ? "neue Gruppe «" + esc(S(x.mv.neu).name) + "»" : "Einzelperson") : esc((S(x.mv.to.slice(2)) || {}).name || "?")} <span class="muted">ab ${fmt(x.mv.ab, 1)}</span></span><button class="ghost" data-a="gmMvUndo" data-i="${i}">Rückgängig</button></div>` : "").join("");
+  const ein = db.students.flatMap(g => g.typ === "Gruppe" && g !== s ? gMembers(g).filter(x => x.mv && x.mv.to === "g:" + s.id).map(x => `<div class="small">${esc(x.name || "Kind")} <span class="muted">aus «${esc(g.name)}» ab ${fmt(x.mv.ab, 1)}</span></div>`) : []).join("");
+  return (out ? `<div style="margin-top:12px"><b class="small">Geplante Wechsel</b>${out}</div>` : "") + (ein ? `<div style="margin-top:12px"><b class="small">Kommt dazu</b>${ein}</div>` : "");
 }
 function gList(s){
   const m = gMembers(s); if (!m.length) return "";
@@ -2112,6 +2183,7 @@ const app = document.getElementById("app");
 function route(){ const h = location.hash.slice(1) || "woche"; const i = h.indexOf("-"); return i < 0 ? {v:h} : {v:h.slice(0,i), id:h.slice(i+1)}; }
 function render(){
   if (!(loaded.meta && loaded.lessons)) return;
+  gmDue();
   const {v, id} = route();
   const tabs = [["woche","Woche"],["sus","SuS"],["literatur","Material"],["kalender","Jahr"]];
   const cur = v === "s" || v === "bericht" || v === "rechnung" ? "sus" : v === "stv" ? "woche" : v === "lehrplan" ? "literatur" : v === "planung" ? "kalender" : v;
@@ -2780,6 +2852,7 @@ function vDetail(id){
     ${!sAP(s) ? `<div><label for="sf-msStufe">Stufe</label><select id="sf-msStufe" data-sf="msStufe" data-rr>${MS_ST.map(k=>`<option value="${k}" ${sStufe(s)===k?"selected":""}>${k} · ${MS_NIV[k]}</option>`).join("")}</select></div>`
     : `<div><label for="sf-stufe">Förderstufe</label><select id="sf-stufe" data-sf="stufe" data-rr>${STUFEN.map(k=>`<option ${s.stufe===k?"selected":""}>${k}</option>`).join("")}</select></div>`}
     <div><label for="sf-seit">Unterricht seit</label><input id="sf-seit" data-sf="seit" value="${esc(s.seit)}" placeholder="2023"></div>
+    ${s.ab ? `<div><label for="sf-ab">Beginnt am</label><input id="sf-ab" type="date" data-sf="ab" value="${esc(s.ab)}"></div>` : ""}
     ${s.typ==="Gruppe" && gHasOwn(s) ? "" : `<div><label for="sf-eltern">${s.typ==="Gruppe"?"Eltern (für alle)":"Eltern"}</label><input id="sf-eltern" data-sf="eltern" value="${esc(s.eltern)}"></div>
     ${(k => `<div><label for="sf-tel">Telefon${s.typ==="Gruppe"?" (für alle)":""}</label><input id="sf-tel" type="tel" data-sf="tel" value="${esc(k.tel)}" placeholder="079 123 45 67"></div>
     <div><label for="sf-mail">E-Mail${s.typ==="Gruppe"?" (für alle)":""}</label><input id="sf-mail" type="email" data-sf="mail" value="${esc(k.mail)}" placeholder="name@mail.ch"></div>
@@ -3120,6 +3193,8 @@ document.addEventListener("click", ev => {
       if (n){ toast(`${k} ist noch bei ${n} SuS eingetragen. Ändere zuerst dort die Schule.`); return; }
       l.splice(+b.dataset.i, 1); db.schulen = l; if (filt.schule === k) filt.schule = "Alle"; save(); render(); break; }
     case "gmAdd": { const m = gMembers(s); m.push({name:"", eltern:"", tel:"", mail:"", adresse:""}); s.members = m; save(); render(); setTimeout(() => app.querySelector(`[data-gm="${m.length-1}:name"]`)?.focus(), 0); break; }
+    case "gmMv": gmMove(s, +b.dataset.i); break;
+    case "gmMvUndo": gmUndo(s, +b.dataset.i); break;
     case "gmDel": { const m = gMembers(s), x = m[+b.dataset.i]; ask(`${x && x.name ? x.name : "Dieses Mitglied"} aus der Gruppe entfernen?`, "Entfernen", () => { m.splice(+b.dataset.i, 1); s.members = m; s.mitglieder = m.map(y => y.name).filter(Boolean).join(", "); save(); render(); }); break; }
     case "newS": { const n = {id:uid(), name:"Neue Person", schule:schulen()[0] || "", typ:"Einzel", mitglieder:"", tag:0, zeit:"", dauer:30, stufe:"Unterstufe", instrumente:newInstr() === PK ? pkB().slice(0, 1) : [], msStufe:"1", msInstr:newInstr(), seit:"", eltern:"", kontakt:"", bemerkung:"", lp:{}, aktiv:true}; db.students.push(n); save(); location.hash = "s-"+n.id; break; }
     case "lps": lpStufe = b.dataset.v; render(); break;
