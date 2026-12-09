@@ -972,7 +972,7 @@ function vDatenApp(){
     return;
   }
   app.innerHTML = `<h2>Einstellungen</h2>${rkCard()}<div class="grid set-g">${groups.map(([k, t, ic, sum, warn]) => `<a class="card set-t" href="#daten-${k}"><span class="set-i">${svg(ic)}</span><span class="set-x"><b>${t}</b><span class="small">${esc(sum)}</span>${warn ? `<span class="badge b-wa">${esc(warn)}</span>` : ""}</span><span class="set-c" aria-hidden="true">›</span></a>`).join("")}</div>
-  <p class="tiny" style="margin-top:20px">Klassenbuch · App-Version 2026.12.07-1446 · <a href="index.html#start">Startseite</a> · <a href="anleitung.html">Anleitung</a> · <a href="rechtliches.html" target="_blank" rel="noopener">Datenschutz und Nutzungsbedingungen</a></p>`;
+  <p class="tiny" style="margin-top:20px">Klassenbuch · App-Version 2026.12.09-0713 · <a href="index.html#start">Startseite</a> · <a href="anleitung.html">Anleitung</a> · <a href="rechtliches.html" target="_blank" rel="noopener">Datenschutz und Nutzungsbedingungen</a></p>`;
 }
 function acErr(e){
   const c = e && e.code;
@@ -1465,7 +1465,7 @@ function ubDoc(s){
   const t = today(), hasUb = l => l.ub && ((l.ub.plan || []).length || (l.ub.rec || []).length);
   // Künftige Lektionen nur mit Übungsplan oder Aufnahme (vorbereitete Notizen bleiben verborgen)
   const L = db.lessons.filter(l => l.sid === s.id && (l.datum <= t || hasUb(l))).sort((a, b) => b.datum.localeCompare(a.datum)).map(l => {
-    const u = l.ub || {}, r = (u.rec || []).filter(x => (x.files || []).length).map(x => ({id: x.id, t: x.t, mime: x.mime, dur: x.dur, f: x.files, k: x.k}));
+    const u = l.ub || {}, r = (u.rec || []).filter(x => (x.files || []).length).map(x => ({id: x.id, t: x.t, mime: x.mime, dur: x.dur, f: x.files, k: x.k, ...(x.a ? {a: x.a} : {}), ...(x.b ? {b: x.b} : {})}));
     const p = (u.plan || []).filter(x => x.m > 0).map(x => ({m: x.m, t: x.t || ""}));
     return {d: l.datum, a: l.aufgaben || "", p, r};
   }).filter(x => x.p.length || x.r.length || x.a.trim()).slice(0, 12);
@@ -1542,7 +1542,12 @@ async function ubRecDone(chunks, mime){
 }
 
 /* --- Abspielen für die Lehrperson --- */
-let ubAud = null, ubPlay = "", ubUrls = {};
+let ubAud = null, ubPlay = "", ubUrls = {}, ubPlayRec = null;
+/* Zuschneiden: nur Anfang (a) und Ende (b) in Sekunden an der Aufnahme, die Datei bleibt unverändert */
+let ubCut = "", ubCutV = {a: 0, b: 0};
+function ubRange(){ const x = ubPlayRec; if (!x) return {a: 0, b: 0}; return ubCut === x.id ? ubCutV : {a: x.a || 0, b: x.b || 0}; }
+const ubLen = x => Math.max(0, (x.b || x.dur || 0) - (x.a || 0));
+const ubSec = n => { n = Math.max(0, n || 0); return Math.floor(n / 60) + ":" + (n % 60).toFixed(1).padStart(4, "0"); };
 async function ubBytes(x){
   const v = await idbGet("audio", "ub:" + x.id); if (v) return v.u8;
   if (!(x.files || []).length) throw new Error("local");
@@ -1553,11 +1558,13 @@ async function ubBytes(x){
   return u8;
 }
 async function ubToggle(x){
-  if (!ubAud){ ubAud = new Audio(); ubAud.onended = () => { ubPlay = ""; ubRefresh(); }; }
+  if (!ubAud){ ubAud = new Audio(); ubAud.onended = () => { ubPlay = ""; ubRefresh(); };
+    // Ausschnitt: bei b anhalten (beim Probehören die Werte aus dem Schieber)
+    ubAud.ontimeupdate = () => { const r = ubRange(); if (r.b && ubAud.currentTime >= r.b){ ubAud.pause(); ubPlay = ""; ubRefresh(); } }; }
   if (ubPlay === x.id){ ubAud.pause(); ubPlay = ""; ubRefresh(); return; }
   try {
     if (!ubUrls[x.id]) ubUrls[x.id] = URL.createObjectURL(new Blob([await ubBytes(x)], {type: x.mime || "audio/mp4"}));
-    ubAud.src = ubUrls[x.id]; await ubAud.play(); ubPlay = x.id; ubRefresh();
+    ubAud.src = ubUrls[x.id]; ubPlayRec = x; ubAud.currentTime = ubRange().a || 0; await ubAud.play(); ubPlay = x.id; ubRefresh();
   } catch(e) { toast(e && e.message === "local" ? "Diese Aufnahme ist noch nicht hochgeladen. Öffne die App auf dem Gerät, mit dem du aufgenommen hast." : "Die Aufnahme lässt sich nicht abspielen."); }
 }
 function ubRefresh(){ if (!busyTyping()) render(); }
@@ -1574,8 +1581,9 @@ function ubEd(s, d, l){
   <div class="ub-b">
     <div class="ub-h small">Aufnahmen zum Mitspielen</div>
     ${recs.map(x => `<div class="ub-r"><button class="chip play ub-pl" data-ub="play" data-v="${x.id}" aria-label="${ubPlay === x.id ? "Anhalten" : "Abspielen"}">${ubPlay === x.id ? "❚❚" : "▶"}</button>
-      <input data-ubr="${x.id}" value="${esc(x.t)}" aria-label="Name der Aufnahme"><span class="tiny num">${ubDur(x.dur || 0)}</span>
-      ${x.pend ? `<span class="tiny" title="Wird hochgeladen, sobald eine Verbindung besteht">⏳</span>` : ""}<button class="ghost small" data-ub="recDel" data-v="${x.id}" aria-label="Aufnahme löschen">×</button></div>`).join("")}
+      <input data-ubr="${x.id}" value="${esc(x.t)}" aria-label="Name der Aufnahme"><span class="tiny num" title="${x.a || x.b ? "Zugeschnitten" : ""}">${x.a || x.b ? "✂ " : ""}${ubDur(ubLen(x))}</span>
+      <button class="ghost small" data-ub="cut" data-v="${x.id}" aria-label="Aufnahme zuschneiden" title="Anfang und Ende kürzen" ${ubCut === x.id ? 'aria-pressed="true"' : ""}>✂</button>
+      ${x.pend ? `<span class="tiny" title="Wird hochgeladen, sobald eine Verbindung besteht">⏳</span>` : ""}<button class="ghost small" data-ub="recDel" data-v="${x.id}" aria-label="Aufnahme löschen">×</button></div>${ubCut === x.id ? ubCutHtml(x) : ""}`).join("")}
     ${live ? `<div class="ub-live"><span class="ub-dot" aria-hidden="true"></span><b class="num" id="ubT">${ubDur((Date.now() - ubRec.t0) / 1000)}</b><span class="small muted">Aufnahme läuft …</span><button class="pri" data-ub="recStop">■ Stopp</button></div>`
       : `<div class="row"><button data-ub="rec" ${ubRec ? "disabled" : ""}>🎙 Aufnahme starten</button></div>`}
     <div class="ub-h small">Übungsplan mit Timer${plan.length ? ` <span class="tiny num">· total ${tot} Min.</span>` : ""}</div>
@@ -1601,6 +1609,16 @@ document.addEventListener("click", ev => {
     case "rec": ubRecStart(s.id, d); break;
     case "recStop": ubRecStop(); break;
     case "play": { const x = find(); if (x) ubToggle(x); break; }
+    case "cut": { const x = find(); if (!x) break; if (ubCut === x.id){ ubCut = ""; render(); break; }
+      ubCut = x.id; ubCutV = {a: x.a || 0, b: x.b || x.dur || 0}; render(); break; }
+    case "cutPlay": { const x = find(); if (x) ubToggle(x); break; }
+    case "cutOk": { const x = find(); if (!x) break; const l = ubLesson(s.id, d), y = l.ub.rec.find(z => z.id === x.id); if (!y) break;
+      const a = Math.round(ubCutV.a * 10) / 10, b = Math.round(ubCutV.b * 10) / 10;
+      if (a > 0.05) y.a = a; else delete y.a;
+      if (b && b < (y.dur || 0) - 0.05) y.b = b; else delete y.b;
+      saveL(l.id); ubCut = ""; if (ubAud && ubPlay === x.id){ ubAud.pause(); ubPlay = ""; } render(); setTimeout(ubTick, 300);
+      toast(y.a || y.b ? "Zugeschnitten: " + ubDur(ubLen(y)) : "Ganze Aufnahme"); break; }
+    case "cutX": ubCut = ""; if (ubAud && ubPlay){ ubAud.pause(); ubPlay = ""; } render(); break;
     case "recDel": { const x = find(); if (!x) break;
       ask(`Aufnahme «${x.t}» löschen? Sie verschwindet auch auf der Übungsseite.`, "Löschen", async () => {
         const l = ubLesson(s.id, d); l.ub.rec = l.ub.rec.filter(y => y.id !== x.id); saveL(l.id);
@@ -1632,6 +1650,31 @@ document.addEventListener("click", ev => {
       break;
   }
 });
+function ubCutHtml(x){
+  const D = x.dur || 0, v = ubCutV;
+  return `<div class="ub-cut" data-cut="${x.id}">
+    <label><span>Anfang <b class="num" data-cutl="a">${ubSec(v.a)}</b></span><input type="range" min="0" max="${D}" step="0.1" value="${v.a}" data-ubc="a" aria-label="Anfang der Aufnahme"></label>
+    <label><span>Ende <b class="num" data-cutl="b">${ubSec(v.b)}</b></span><input type="range" min="0" max="${D}" step="0.1" value="${v.b}" data-ubc="b" aria-label="Ende der Aufnahme"></label>
+    <div class="row"><span class="tiny num" data-cutl="n">Länge ${ubSec(v.b - v.a)}</span>
+      <button class="small" data-ub="cutPlay" data-v="${x.id}">${ubPlay === x.id ? "❚❚ Stopp" : "▶ Probehören"}</button>
+      <button class="ghost small" data-ub="cutX" data-v="${x.id}">Abbrechen</button><button class="pri small" data-ub="cutOk" data-v="${x.id}">Speichern</button></div>
+    <span class="tiny">Die Aufnahme bleibt ganz erhalten, abgespielt wird nur der Ausschnitt. Den Schieber ganz nach links bzw. rechts ziehen = ungekürzt.</span></div>`;
+}
+function ubCutPaint(){
+  const el = document.querySelector(`[data-cut="${CSS.escape(ubCut)}"]`); if (!el) return;
+  el.querySelector('[data-cutl="a"]').textContent = ubSec(ubCutV.a); el.querySelector('[data-cutl="b"]').textContent = ubSec(ubCutV.b);
+  el.querySelector('[data-cutl="n"]').textContent = "Länge " + ubSec(ubCutV.b - ubCutV.a);
+  el.querySelector('[data-ubc="a"]').value = ubCutV.a; el.querySelector('[data-ubc="b"]').value = ubCutV.b;
+}
+document.addEventListener("input", ev => {
+  const c = ev.target.dataset && ev.target.dataset.ubc; if (!c || !ubCut) return;
+  const v = +ev.target.value;
+  // Anfang und Ende mindestens 0,5 s auseinander
+  if (c === "a") ubCutV.a = Math.min(v, Math.max(0, ubCutV.b - 0.5)); else ubCutV.b = Math.max(v, ubCutV.a + 0.5);
+  ubCutPaint();
+  // Beim Ziehen am Anfang die Stelle anspielen
+  if (ubAud && ubPlay === ubCut){ ubAud.currentTime = c === "a" ? ubCutV.a : Math.max(ubCutV.a, ubCutV.b - 2); }
+});
 document.addEventListener("input", ev => {
   const t = ev.target; if (!t.dataset || !("ubr" in t.dataset || "ubt" in t.dataset)) return;
   const card = t.closest("[data-sid]"), s = card && S(card.dataset.sid); if (!s) return;
@@ -1650,6 +1693,7 @@ document.addEventListener("change", ev => {
 .ub-b{display:grid;gap:8px;margin-top:6px}.ub-h{font-weight:600;margin-top:8px}
 .ub-r,.ub-p{display:flex;gap:8px;align-items:center}.ub-r input,.ub-p input{flex:1;min-width:0}.ub-p select{width:auto;flex:none}
 .ub-pl{min-width:40px;text-align:center}
+.ub-cut{display:grid;gap:8px;padding:10px 12px;margin:2px 0 8px;border-radius:14px;background:color-mix(in srgb, var(--ac) 8%, transparent)}.ub-cut label{display:grid;gap:2px}.ub-cut label span{display:flex;justify-content:space-between;font-size:13px}.ub-cut input[type=range]{width:100%;accent-color:var(--ac)}
 .ub-live{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-radius:14px;background:var(--soft,var(--bg))}
 .ub-dot{width:12px;height:12px;border-radius:50%;background:var(--da);animation:ubb 1s infinite}@keyframes ubb{50%{opacity:.25}}
 .ub-link{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}.ub-qr{width:150px;flex:none;background:#fff;border-radius:10px;padding:6px}.ub-qr svg{display:block;width:100%;height:auto}

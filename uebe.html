@@ -168,13 +168,17 @@ p.addEventListener("input", ev => { const i = ev.target; if (!i.dataset || !i.da
 const recs = {};
 const RATES = [[1, "Normal", "Normales Tempo"], [0.95, "🐢", "Etwas langsamer, 95 Prozent"], [0.85, "🐢🐢", "Langsamer, 85 Prozent"], [0.75, "🐢🐢🐢", "Viel langsamer, 75 Prozent"]];
 function recHtml(x){
-  recs[x.id] = x;
+  recs[x.id] = x; const L = len(x);
   return `<div class="rec" data-r="${esc(x.id)}"><button class="play" data-a="play" aria-label="${esc(x.t)} abspielen">▶</button><b>${esc(x.t)}</b>
-    <input type="range" min="0" max="${x.dur || 1}" step="0.1" value="0" data-a="seek" aria-label="Stelle in der Aufnahme">
-    <div class="ctl"><span class="t" data-t>0:00 / ${mmss(x.dur || 0)}</span>
+    <input type="range" min="0" max="${L || 1}" step="0.1" value="0" data-a="seek" aria-label="Stelle in der Aufnahme">
+    <div class="ctl"><span class="t" data-t>0:00 / ${mmss(Math.round(L))}</span>
       <button class="pill" data-a="loop" aria-pressed="false">🔁 Wiederholen</button>
       <span class="seg" role="group" aria-label="Tempo">${RATES.map(([v, l, n]) => `<button class="pill" data-a="rate" data-v="${v}" aria-pressed="${v === 1}" aria-label="${n}">${l}</button>`).join("")}</span></div></div>`;
 }
+// Zugeschnittene Aufnahme: nur a bis b spielen (Sekunden), die Datei ist unverändert
+const A = x => +x.a || 0, B = (x, a) => +x.b || (a && isFinite(a.duration) ? a.duration : (x.dur || 0));
+const len = (x, a) => Math.max(0, B(x, a) - A(x));
+const loops = {};
 const players = {};
 async function player(x){
   if (players[x.id]) return players[x.id];
@@ -183,18 +187,20 @@ async function player(x){
   const all = new Uint8Array(parts.reduce((a, q) => a + q.length, 0)); let o = 0; parts.forEach(q => { all.set(q, o); o += q.length; });
   const a = new Audio(URL.createObjectURL(new Blob([await dec(un64(x.k), all)], {type: x.mime || "audio/mp4"})));
   a.preservesPitch = true; a.webkitPreservesPitch = true;
-  a.ontimeupdate = () => upd(x.id); a.onended = () => upd(x.id); a.onpause = () => upd(x.id); a.onplay = () => upd(x.id);
-  a.onloadedmetadata = () => { const el = row(x.id); if (el && isFinite(a.duration)) el.querySelector("[data-a=seek]").max = a.duration; };
+  const atEnd = () => { if (loops[x.id]){ a.currentTime = A(x); a.play().catch(() => {}); } else { a.pause(); a.currentTime = A(x); } upd(x.id); };
+  a.ontimeupdate = () => { if (+x.b && a.currentTime >= +x.b) atEnd(); else upd(x.id); };
+  a.onended = () => atEnd(); a.onpause = () => upd(x.id); a.onplay = () => upd(x.id);
+  a.onloadedmetadata = () => { const el = row(x.id); if (el && isFinite(a.duration)) el.querySelector("[data-a=seek]").max = len(x, a); if (A(x)) a.currentTime = A(x); };
   return players[x.id] = a;
 }
 const row = id => document.querySelector(`[data-r="${CSS.escape(id)}"]`);
 function upd(id){
   const a = players[id], el = row(id); if (!a || !el) return;
-  const d = isFinite(a.duration) ? a.duration : (recs[id].dur || 0);
+  const x = recs[id], d = len(x, a), t = Math.max(0, a.currentTime - A(x));
   el.querySelector(".play").textContent = a.paused ? "▶" : "❚❚";
   el.querySelector(".play").setAttribute("aria-label", (a.paused ? "Abspielen: " : "Anhalten: ") + recs[id].t);
-  el.querySelector("[data-t]").textContent = mmss(Math.floor(a.currentTime)) + " / " + mmss(d);
-  const s = el.querySelector("[data-a=seek]"); if (document.activeElement !== s) s.value = a.currentTime;
+  el.querySelector("[data-t]").textContent = mmss(Math.floor(t)) + " / " + mmss(Math.round(d));
+  const s = el.querySelector("[data-a=seek]"); if (document.activeElement !== s) s.value = t;
 }
 p.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-a]"); if (!b) return;
@@ -202,13 +208,13 @@ p.addEventListener("click", async ev => {
   if (x){
     if (b.dataset.a === "play"){
       const was = b.textContent; b.textContent = "…";
-      try { const a = await player(x); if (a.paused){ Object.values(players).forEach(o => o !== a && o.pause()); await a.play(); } else a.pause(); }
+      try { const a = await player(x); if (a.paused){ Object.values(players).forEach(o => o !== a && o.pause()); if (a.currentTime < A(x) || a.currentTime >= B(x, a) - 0.05) a.currentTime = A(x); await a.play(); } else a.pause(); }
       catch(e) { b.textContent = was; alert("Die Aufnahme lässt sich gerade nicht laden. Prüfe das Internet."); }
       return;
     }
     if (b.dataset.a === "loop"){
       const on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", on);
-      const a = await player(x).catch(() => null); if (a) a.loop = on;
+      loops[x.id] = on;
       return;
     }
     if (b.dataset.a === "rate"){
@@ -222,7 +228,7 @@ p.addEventListener("click", async ev => {
   if (b.dataset.a in T_free){ T_free[b.dataset.a](); return; }
   if (b.dataset.a in T) T[b.dataset.a]();
 });
-p.addEventListener("input", ev => { const s = ev.target; if (s.dataset.a !== "seek") return; const r = s.closest("[data-r]"), a = r && players[r.dataset.r]; if (a) a.currentTime = +s.value; });
+p.addEventListener("input", ev => { const s = ev.target; if (s.dataset.a !== "seek") return; const r = s.closest("[data-r]"), a = r && players[r.dataset.r]; if (a) a.currentTime = A(recs[r.dataset.r]) + +s.value; });
 
 /* --- Übungsplan mit Timer --- */
 let run = null, tick = null, lock = null, ac = null;
