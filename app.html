@@ -106,6 +106,11 @@ ul.plain{margin:4px 0 0;padding-left:18px}ul.plain li{margin:2px 0}
 .empty h2{margin-bottom:6px}
 dialog{border:1px solid var(--bd2);border-radius:12px;background:var(--card);color:var(--tx);padding:18px;max-width:min(420px,calc(100vw - 32px))}
 dialog::backdrop{background:rgba(0,0,0,.35)}
+#dlgKe{width:min(480px,calc(100vw - 32px));max-width:none}
+.ke-bar{height:4px;background:var(--bd);border-radius:2px;margin:6px 0 12px}.ke-bar i{display:block;height:4px;background:var(--ac);border-radius:2px}
+.ke-c{display:block;width:100%;text-align:left;padding:9px 14px;margin:0 0 7px;border-radius:14px;border:1px solid var(--bd2);background:var(--card);font-size:14px;line-height:1.35;min-height:0}
+.ke-c b{display:block;font-size:12px;font-weight:600;color:var(--tx2)}.ke-c.on{border:2px solid var(--ac);background:var(--acbg)}
+.ke-r{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--bd)}.ke-r:last-child{border-bottom:0}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--tx);color:var(--bg);padding:8px 14px;border-radius:var(--r);font-size:14px;z-index:41;max-width:calc(100vw - 32px)}
 .wk{display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px;align-items:start}
 .pk-list{display:flex;flex-direction:column;gap:2px;position:sticky;top:calc(env(safe-area-inset-top,0px) + 70px)}
@@ -300,6 +305,7 @@ kbBuntApply();</script>
 <main id="app" class="gut"><div class="empty"><h2>Klassenbuch wird geladen</h2><p class="muted">Deine Daten werden geholt.</p></div></main>
 <input type="file" id="fileIn" accept=".json,application/json" hidden>
 <dialog id="dlg"><p id="dlgText" style="margin-top:0"></p><div class="row" style="justify-content:flex-end"><button id="dlgNo">Abbrechen</button><button id="dlgYes" class="pri">OK</button></div></dialog>
+<dialog id="dlgKe"><div id="keBody"></div></dialog>
 <dialog id="dlgMv"><p id="mvText" style="margin-top:0"></p><label for="mvZiel">Ziel</label><select id="mvZiel"></select><div id="mvNeuW" hidden style="margin-top:8px"><label for="mvNeu">Name der neuen Gruppe</label><input id="mvNeu"></div><label for="mvWann" style="margin-top:8px">Wann</label><select id="mvWann"></select><input id="mvAb" type="date" hidden style="margin-top:6px" aria-label="Datum"><p class="tiny">Bisherige Lektionen bleiben bei der alten Gruppe.</p><div class="row" style="justify-content:flex-end"><button id="mvNo">Abbrechen</button><button id="mvYes" class="pri">Verschieben</button></div></dialog>
 <div id="toast" hidden></div>
 <div id="mp" hidden role="region" aria-label="Aufnahme"><div class="mp-bar"><b id="mpT"></b><a id="mpOpen" target="_blank" rel="noopener"></a><button class="ghost" data-mp="x" aria-label="Player schliessen">✕</button></div><div id="mpL"></div><div id="mpF"></div></div>
@@ -972,7 +978,7 @@ function vDatenApp(){
     return;
   }
   app.innerHTML = `<h2>Einstellungen</h2>${rkCard()}<div class="grid set-g">${groups.map(([k, t, ic, sum, warn]) => `<a class="card set-t" href="#daten-${k}"><span class="set-i">${svg(ic)}</span><span class="set-x"><b>${t}</b><span class="small">${esc(sum)}</span>${warn ? `<span class="badge b-wa">${esc(warn)}</span>` : ""}</span><span class="set-c" aria-hidden="true">›</span></a>`).join("")}</div>
-  <p class="tiny" style="margin-top:20px">Klassenbuch · App-Version 2026.12.10-2105 · <a href="index.html#start">Startseite</a> · <a href="anleitung.html">Anleitung</a> · <a href="rechtliches.html" target="_blank" rel="noopener">Datenschutz und Nutzungsbedingungen</a></p>`;
+  <p class="tiny" style="margin-top:20px">Klassenbuch · App-Version 2026.12.10-2136 · <a href="index.html#start">Startseite</a> · <a href="anleitung.html">Anleitung</a> · <a href="rechtliches.html" target="_blank" rel="noopener">Datenschutz und Nutzungsbedingungen</a></p>`;
 }
 function acErr(e){
   const c = e && e.code;
@@ -1817,6 +1823,93 @@ function lpItems(stufe, bereiche){
 }
 function lpText(id){ if (!id.includes("|")) return (msFind(id) || [])[2] || ""; const [st,b,k] = id.split("|"); const arr = k[0]==="z" ? LP.stufen[st]?.ziele[b] : LP.stufen[st]?.spielpraxis[b]; return arr?.[+k.slice(1)] || ""; }
 function progress(s){ const it = sItems(s); const done = it.filter(i => (s.lp||{})[i.id] === 2).length; return {done, total:it.length, pct: it.length ? Math.round(done/it.length*100) : 0}; }
+/* Kurzeinstufung (s.lpKurz, s.einst = [{d, b: {Bereich: [Stufe-Index, Position 0–2]}}]); MS-Lehrplan: Bereich "" */
+const KE_AP = {
+  "Snare Drum": ["Viertel, Achtel, Sechzehntel, einfache Vorschläge", "Triolen, Punktierung, Akzente, doppelte Vorschläge", "Mühle, Akzentverschiebungen, Taktwechsel, mehr Rudiments", "Spezielle Techniken, mehrfache Vorschläge, alle 40 Rudiments"],
+  "Drum Set": ["Instrumente benennen, einfache Grooves", "Pop/Rock-Grooves in Vierteln bis Sechzehnteln, eigene Grooves", "Flams und Ruffs auf dem Set, Stilvariationen, Unabhängigkeit", "Fills zu langen Ketten, Stilkopien, komplexe Ostinati"],
+  "Pauken": ["Dreitonlieder, Basstöne zu Stücken", "Grundrhythmen auf 2 Pauken, Dämpfen", "3 und 4 Pauken, ungerade Takte, Wirbel pp bis ff", "Solovortrag, Pedalübungen, Klangverfremdungen"],
+  "Mallets": ["2- bis 5-Ton-Lieder", "Tonleitern und Dreiklänge, Wirbel, erste 4-Schlägel-Technik", "Alle Tonleitern, Blues, Pentatonik, Blattlesen, Solostücke", "One Hand Roll, komplexe Strukturen, Blattlesen komplex"],
+  "Ethnopercussion": ["Die drei Grundschläge, einfache Grooves", "Begleitpatterns sicher, im Zusammenspiel", "Mehrere Patterns und Instrumente, erste Soli", "Freie Soli, verschiedene Traditionen"],
+  "Jazz": ["Einfache Begleitmuster", "Pop/Rock-Grooves mit Ghost-Strokes und kurzen Fills", "Jazz/Latin-Grooves, Breaks ausfüllen, Stile verbinden", "Fills und Grooves aller Stilrichtungen"]};
+const KE_POS = ["gerade begonnen", "mittendrin", "fast fertig"];
+const keKurz = s => s.lpKurz ?? !Object.keys(s.lp || {}).length;
+const keLast = s => (s.einst || []).at(-1) || null;
+const keBer = s => sAP(s) ? (s.instrumente || []).filter(b => !pkOff().includes(b)) : [""];
+const keStL = (s, i) => sAP(s) ? STUFEN[i] : "Stufe " + MS_ST[i];
+const keBL = (s, b) => b || sInstr(s) || "Instrument";
+function keCards(s, b){
+  if (sAP(s)) return STUFEN.map((st, i) => (KE_AP[b] || [])[i] || ((LP.stufen[st] || {ziele: {}}).ziele[b] || []).slice(0, 3).join(", ") || "–");
+  return MS_ST.map(k => { const seen = new Set(), out = []; msList(sInstr(s), k).forEach(x => { if (!seen.has(x[1]) && out.length < 3){ seen.add(x[1]); out.push(x[2]); } }); return out.join(" · ") || MS_NIV[k]; });
+}
+function keRows(s){
+  const e = keLast(s); if (!e) return [];
+  return Object.entries(e.b).map(([b, [i, p]]) => { const prev = (s.einst || []).slice(0, -1).reverse().find(x => x.b[b] && x.b[b][0] !== i);
+    return {b, label: keBL(s, b), st: keStL(s, i), pos: KE_POS[p], ziel: keCards(s, b)[i], prev: prev ? {st: keStL(s, prev.b[b][0]), d: prev.d} : null}; });
+}
+const keSum = s => { const e = keLast(s); if (!e) return "noch nicht eingestuft"; const r = keRows(s); return sAP(s) ? s.stufe + (r.length === 1 ? ", " + r[0].pos : "") : r.map(x => x.st + ", " + x.pos).join(""); };
+function keFill(s, b, i, p){
+  const lp = (s.lp ||= {}), sts = sAP(s) ? STUFEN : MS_ST;
+  const its = st => sAP(s) ? lpItems(st, b ? [b] : []).filter(x => x.bereich === (b || "Allgemein")) : sItems(s, st);
+  sts.forEach((st, j) => { if (j > i) return; const l = its(st), k = j < i ? l.length : Math.round(l.length * [0, .5, .8][p]);
+    l.forEach((x, n) => { if (n < k) lp[x.id] = 2; else if (!lp[x.id]) lp[x.id] = 1; }); });
+}
+let ke = null;
+function keOpen(s){
+  const e = keLast(s), ap = sAP(s), sel = keBer(s);
+  const a = {}; (ap ? pkB() : [""]).forEach(b => { if (e && e.b[b]) a[b] = e.b[b].slice(); else if (ap && STUFEN.includes(s.stufe)) a[b] = [STUFEN.indexOf(s.stufe), 1]; else if (!ap) a[b] = [MS_ST.indexOf(sStufe(s)), 1]; });
+  ke = {sid: s.id, step: ap ? (sel.length ? 1 : 0) : 1, sel: ap ? (sel.length ? sel : []) : [""], a};
+  keDraw(); const d = $("dlgKe"); try { d.showModal(); } catch(_) { d.setAttribute("open", ""); }
+}
+function keDraw(){
+  const s = S(ke.sid), ap = sAP(s), steps = ["b", ...ke.sel, "r"], k = steps[ke.step], n = ke.sel.length;
+  const nm = s.typ === "Gruppe" ? "die Gruppe" : esc((s.name || "").split(" ")[0]);
+  let h = `<div class="row"><b>Einstufen · ${esc(s.name)}</b><span class="sp"></span><span class="tiny">${k === "b" ? "Bereiche" : k === "r" ? "Ergebnis" : (n > 1 ? `${ke.step} von ${n}` : "")}</span></div>
+    <div class="ke-bar"><i style="width:${Math.round((ke.step + 1) / steps.length * 100)}%"></i></div>`;
+  if (k === "b") h += `<p class="small muted" style="margin:0 0 8px">Welche Bereiche spielt ${nm}?</p><div class="row">${pkB().map(b => `<button class="chip ${ke.sel.includes(b) ? "on" : ""}" data-kb="${esc(b)}">${esc(b)}</button>`).join("")}</div>`;
+  else if (k === "r"){
+    const idx = ke.sel.map(b => (ke.a[b] || [0])[0]), g = Math.round(idx.reduce((x, y) => x + y, 0) / (idx.length || 1));
+    h += ke.sel.map(b => { const [i, p] = ke.a[b] || [0, 1]; return `<div class="ke-r small"><span>${esc(keBL(s, b))}</span><span class="sp"></span><span><b>${esc(keStL(s, i))}</b> <span class="muted">· ${KE_POS[p]}</span></span></div>`; }).join("")
+      + (ap && n > 1 ? `<p class="small" style="margin:10px 0 0">Förderstufe: <b>${STUFEN[g]}</b></p>` : "")
+      + `<p class="tiny" style="margin:8px 0 0">Die App markiert frühere Stufen als erreicht und die aktuelle als in Arbeit. Einzelne Ziele kannst du später unter «Einzelne Ziele» anpassen.</p>`;
+  } else {
+    const [i, p] = ke.a[k] || [-1, 1];
+    h += `<p class="small muted" style="margin:0 0 8px">${ap ? `<b>${esc(k)}:</b> ` : ""}Was kann ${nm} schon sicher? Tipp das höchste Feld an.</p>`
+      + keCards(s, k).map((t, j) => `<button class="ke-c ${i === j ? "on" : ""}" data-ks="${j}"><b>${esc(keStL(s, j))}${ap ? "" : " · " + MS_NIV[MS_ST[j]]}</b>${esc(t)}</button>`).join("")
+      + `<div class="row small" style="margin-top:4px"><span class="muted">In dieser Stufe:</span><div class="seg">${KE_POS.map((t, j) => `<button class="${p === j ? "on" : ""}" data-kp="${j}">${t}</button>`).join("")}</div></div>`;
+  }
+  h += `<div class="row" style="margin-top:14px"><button class="ghost" data-kn="x">Abbrechen</button><span class="sp"></span>${ke.step > (ap ? 0 : 1) ? `<button data-kn="-1">Zurück</button>` : ""}<button class="pri" data-kn="${k === "r" ? "ok" : "1"}">${k === "r" ? "Übernehmen" : "Weiter"}</button></div>
+    <p class="tiny" id="keErr" style="color:var(--da);margin:6px 0 0" hidden></p>`;
+  $("keBody").innerHTML = h;
+}
+function keSave(){
+  const s = S(ke.sid), b = {}; ke.sel.forEach(x => { b[x] = ke.a[x]; });
+  const e = {d: today(), b}; s.einst = [...(s.einst || []).filter(x => x.d !== e.d), e]; s.lpKurz = true;
+  if (sAP(s)){ s.instrumente = [...(s.instrumente || []).filter(x => pkOff().includes(x)), ...ke.sel];
+    const idx = ke.sel.map(x => b[x][0]), g = Math.round(idx.reduce((x, y) => x + y, 0) / idx.length); s.stufe = STUFEN[g];
+    ke.sel.forEach(x => keFill(s, x, b[x][0], b[x][1])); keFill(s, "", g, 1); }
+  else { s.msStufe = MS_ST[b[""][0]]; keFill(s, "", b[""][0], b[""][1]); }
+  detailStufe = null; $("dlgKe").close(); ke = null; save(); render(); toast(`${s.name}: ${keSum(s)}`);
+}
+document.addEventListener("click", ev => {
+  if (!ke || !ev.target.closest("#dlgKe")) return;
+  const t = ev.target.closest("[data-kb],[data-ks],[data-kp],[data-kn]"); if (!t) return;
+  const s = S(ke.sid), steps = ["b", ...ke.sel, "r"], k = steps[ke.step], err = m => { const e = $("keErr"); e.textContent = m; e.hidden = false; };
+  if (t.dataset.kb != null){ const b = t.dataset.kb; ke.sel = ke.sel.includes(b) ? ke.sel.filter(x => x !== b) : pkB().filter(x => x === b || ke.sel.includes(x)); keDraw(); return; }
+  if (t.dataset.ks != null){ ke.a[k] = [+t.dataset.ks, (ke.a[k] || [0, 1])[1]]; keDraw(); return; }
+  if (t.dataset.kp != null){ ke.a[k] = [(ke.a[k] || [0])[0], +t.dataset.kp]; if (ke.a[k][0] < 0) ke.a[k][0] = 0; keDraw(); return; }
+  const v = t.dataset.kn;
+  if (v === "x"){ $("dlgKe").close(); ke = null; return; }
+  if (v === "ok"){ keSave(); return; }
+  if (v === "1"){ if (k === "b" && !ke.sel.length) return err("Wähle mindestens einen Bereich.");
+    if (k !== "b" && !(ke.a[k] && ke.a[k][0] >= 0)) return err("Tipp eine Stufe an."); }
+  ke.step = Math.max(sAP(s) ? 0 : 1, ke.step + +v); keDraw();
+});
+function keSection(s){
+  const r = keRows(s), e = keLast(s), alt = e && (Date.now() - parse(e.d)) / 864e5 > 150;
+  return `<div class="card">${r.length ? r.map(x => `<div class="ke-r"><div style="min-width:0"><b class="small">${esc(x.label)}</b>${x.ziel ? `<div class="tiny">Daran arbeiten: ${esc(x.ziel)}</div>` : ""}</div><span class="sp"></span><div class="small" style="text-align:right;white-space:nowrap"><b>${esc(x.st)}</b><div class="tiny">${x.pos}${x.prev ? ` · vorher ${esc(x.prev.st)}` : ""}</div></div></div>`).join("")
+    + `<div class="row" style="margin-top:8px"><span class="tiny num">Eingestuft am ${fmt(e.d, 1)}${alt ? " · Zeit für eine neue Einstufung?" : ""}</span><span class="sp"></span><button class="${alt ? "pri" : ""} small" data-a="keOpen">Neu einstufen</button></div>`
+    : `<div class="row"><span class="small muted">Noch nicht eingestuft. Das dauert etwa eine Minute.</span><span class="sp"></span><button class="pri" data-a="keOpen">Einstufen</button></div>`}</div>`;
+}
 function attendance(sid){ const l = db.lessons.filter(x => x.sid === sid && x.status); return {a:l.filter(x => x.status === "anwesend").length, n:l.filter(x => x.status !== "ausgefallen").length, e:l.filter(x=>x.status==="entschuldigt").length, u:l.filter(x=>x.status==="unentschuldigt").length}; }
 const eventsOf = sid => db.events.filter(e => (e.sids||[]).includes(sid)).sort((a,b) => a.datum.localeCompare(b.datum));
 const nextEvent = sid => eventsOf(sid).find(e => (e.bis||e.datum) >= today());
@@ -2821,7 +2914,7 @@ function vWoche(){
   items += addBtn;
   const {s, d} = list[i], l = getLesson(s.id, d) || {}, f = ferienAm(d, s), fr = isFrei(s);
   const prev = lessonsOf(s.id).find(x => x.datum < d && (x.inhalt || x.aufgaben));
-  const open = feat("lp") ? sItems(s).filter(it => (s.lp||{})[it.id] === 1) : [];
+  const open = feat("lp") && !keKurz(s) ? sItems(s).filter(it => (s.lp||{})[it.id] === 1) : [];
   const pS = list[i-1], nS = list[i+1];
   const editor = `<div class="card ed" data-sid="${s.id}" data-d="${d}">
     <div class="row"><div style="min-width:0"><a href="#s-${s.id}" class="ed-name">${esc(s.name)}</a>
@@ -2883,8 +2976,8 @@ function vSus(){
       <div class="small muted">${alterTxt(s)?esc(alterTxt(s))+" · ":""}${esc(sStufeL(s))} · ${esc(s.schule)}${s.typ==="Gruppe"?" · Gruppe":""}</div>
       ${sAP(s) ? `<div class="tiny">${esc((s.instrumente||[]).join(", "))}</div>` : ""}
       ${s.typ==="Gruppe" ? gList(s) : ""}
-      ${feat("lp") ? `<div class="bar" style="margin:8px 0 3px"><i style="width:${p.pct}%"></i></div>` : ""}
-      <div class="small muted num" ${feat("lp") ? "" : 'style="margin-top:8px"'}>${feat("lp") ? `Lehrplan ${p.pct} % (${p.done}/${p.total}) · ` : ""}Präsenz ${a.n?a.a+"/"+a.n:"–"}${a.u?` · <span style="color:var(--da)">${a.u} unentsch.</span>`:""}</div>
+      ${feat("lp") && !keKurz(s) ? `<div class="bar" style="margin:8px 0 3px"><i style="width:${p.pct}%"></i></div>` : ""}
+      <div class="small muted num" ${feat("lp") && !keKurz(s) ? "" : 'style="margin-top:8px"'}>${feat("lp") ? (keKurz(s) ? `Lehrplan: ${esc(keSum(s))} · ` : `Lehrplan ${p.pct} % (${p.done}/${p.total}) · `) : ""}Präsenz ${a.n?a.a+"/"+a.n:"–"}${a.u?` · <span style="color:var(--da)">${a.u} unentsch.</span>`:""}</div>
       ${last ? `<div class="tiny" style="margin-top:4px">Aufgaben: ${esc(last.aufgaben)}</div>` : ""}
       ${ne ? `<div style="margin-top:6px"><span class="badge ${EVTYP[ne.typ]}">${esc(ne.typ)} ${fmt(ne.datum)}</span></div>` : ""}
       ${sbDone(s) < sbN(s) ? `<div style="margin-top:6px"><span class="badge b-wa">${s.typ==="Gruppe"?"Beschreibung":"Stammblatt"} ${sbDone(s)}/${sbN(s)}</span></div>` : ""}
@@ -2942,8 +3035,9 @@ function vDetail(id){
   ${litSection(s)}
   ${songSection(s)}
 
-  ${feat("lp") ? `<h3>Lehrplan</h3>
-  <div class="row" style="margin-bottom:8px"><div class="seg">${(sAP(s) ? STUFEN : MS_ST).map(k => `<button class="${st===k?"on":""}" data-a="dstufe" data-v="${k}">${k}${k===sStufe(s)?" ●":""}</button>`).join("")}</div>
+  ${feat("lp") ? `<div class="row" style="margin:22px 0 8px"><h3 style="margin:0">Lehrplan</h3><span class="sp"></span><div class="seg">${[["kurz","Kurz"],["detail","Einzelne Ziele"]].map(([k, t]) => `<button class="${(k === "kurz") === keKurz(s) ? "on" : ""}" data-a="lpModus" data-v="${k}">${t}</button>`).join("")}</div></div>` : ""}
+  ${feat("lp") && keKurz(s) ? keSection(s) : ""}
+  ${feat("lp") && !keKurz(s) ? `<div class="row" style="margin-bottom:8px"><div class="seg">${(sAP(s) ? STUFEN : MS_ST).map(k => `<button class="${st===k?"on":""}" data-a="dstufe" data-v="${k}">${k}${k===sStufe(s)?" ●":""}</button>`).join("")}</div>
     <span class="sp"></span><span class="small muted num">${st===sStufe(s)?`${p.done}/${p.total} erreicht · `:""}○ offen · ◐ in Arbeit · ● erreicht</span></div>
   <div class="cols">${Object.entries(groups).map(([b, its]) => `<div class="card"><b>${esc(b)}</b>
     ${its.map(i => { const v = s.lp[i.id]||0; return `<div class="lp-item"><button class="st s${v}" data-a="lp" data-i="${esc(i.id)}" aria-label="Status ändern">${["○","◐","●"][v]}</button><span class="small">${i.kind==="praxis"?'<span class="badge b-te">Spielpraxis</span> ':""}${esc(i.text)}${i.krit ? `<span class="tiny" style="display:block">${esc(i.krit)}</span>` : ""}</span></div>`; }).join("")}
@@ -2965,8 +3059,10 @@ const repFach = s => sAP(s) ? "Schlagzeug / Perkussion" : (sInstr(s) || "Instrum
 function reportText(s){
   const p = progress(s), items = feat("lp") ? sItems(s) : [];
   const groups = {}; items.forEach(i => (groups[i.bereich] ||= []).push(i));
-  const lines = [`Lernstand ${s.name}`, `${repFach(s)}, ${s.schule}, Stand ${fmt(today(),1)}`, "", sAP(s) ? `Förderstufe: ${s.stufe}` : `Stufe ${sStufe(s)} (${MS_NIV[sStufe(s)]})`, ...(feat("lp") ? [`Lehrplanziele dieser Stufe erreicht: ${p.done} von ${p.total} (${p.pct} %)`] : [])];
-  Object.entries(groups).forEach(([b, its]) => { const d = its.filter(i=>s.lp[i.id]===2), w = its.filter(i=>s.lp[i.id]===1); if (!d.length && !w.length) return;
+  const kz = feat("lp") && keKurz(s);
+  const lines = [`Lernstand ${s.name}`, `${repFach(s)}, ${s.schule}, Stand ${fmt(today(),1)}`, "", sAP(s) ? `Förderstufe: ${s.stufe}` : `Stufe ${sStufe(s)} (${MS_NIV[sStufe(s)]})`, ...(feat("lp") && !kz ? [`Lehrplanziele dieser Stufe erreicht: ${p.done} von ${p.total} (${p.pct} %)`] : [])];
+  if (kz) keRows(s).forEach(x => lines.push("", `${x.label}: ${x.st}, ${x.pos}${x.prev ? ` (vorher ${x.prev.st})` : ""}`, ...(x.ziel ? ["Daran arbeiten wir: " + x.ziel] : [])));
+  if (!kz) Object.entries(groups).forEach(([b, its]) => { const d = its.filter(i=>s.lp[i.id]===2), w = its.filter(i=>s.lp[i.id]===1); if (!d.length && !w.length) return;
     lines.push("", b); if (d.length) lines.push("Erreicht:", ...d.map(i=>"- "+i.text)); if (w.length) lines.push("Daran arbeiten wir:", ...w.map(i=>"- "+i.text)); });
   const lr = litReport(s); if (lr.length) lines.push("", "Aktuelle Literatur:", ...lr.map(x => "- " + x));
   const sg = curSongs(s).map(x => x.t); if (sg.length) lines.push("", "Aktuelle Songs:", ...sg.map(x => "- " + x));
@@ -2988,8 +3084,9 @@ function vBericht(id){
   <h2 style="margin-bottom:2px">Lernstand ${esc(s.name)}</h2>
   <div class="muted small">${esc(repFach(s))} · ${esc(s.schule)} · Stand ${fmt(today(),1)}</div>
   <p>${sAP(s) ? `Förderstufe: <b>${esc(s.stufe)}</b> · Bereiche: ${esc((s.instrumente||[]).join(", "))}` : `Stufe <b>${sStufe(s)}</b> (${MS_NIV[sStufe(s)]})`}<br>
-  ${[feat("lp") ? `Lehrplanziele dieser Stufe erreicht: <b class="num">${p.done} von ${p.total}</b> (${p.pct} %)` : "", a.n ? `Präsenz: ${a.a} von ${a.n} Lektionen` : ""].filter(Boolean).join(" · ")}</p>
-  ${Object.entries(groups).map(([b, its]) => { const done = its.filter(i=>s.lp[i.id]===2), wip = its.filter(i=>s.lp[i.id]===1); if(!done.length && !wip.length) return ""; return `<h3>${esc(b)}</h3>
+  ${[feat("lp") && !keKurz(s) ? `Lehrplanziele dieser Stufe erreicht: <b class="num">${p.done} von ${p.total}</b> (${p.pct} %)` : "", a.n ? `Präsenz: ${a.a} von ${a.n} Lektionen` : ""].filter(Boolean).join(" · ")}</p>
+  ${feat("lp") && keKurz(s) ? keRows(s).map(x => `<h3>${esc(x.label)}</h3><div class="small"><b>${esc(x.st)}</b>, ${x.pos}${x.prev ? ` <span class="muted">(vorher ${esc(x.prev.st)})</span>` : ""}${x.ziel ? `<div style="margin-top:4px"><b>Daran arbeiten wir</b><br>${esc(x.ziel)}</div>` : ""}</div>`).join("") : ""}
+  ${(feat("lp") && keKurz(s) ? [] : Object.entries(groups)).map(([b, its]) => { const done = its.filter(i=>s.lp[i.id]===2), wip = its.filter(i=>s.lp[i.id]===1); if(!done.length && !wip.length) return ""; return `<h3>${esc(b)}</h3>
     ${done.length?`<div class="small"><b>Erreicht</b><ul class="plain">${done.map(i=>`<li>${esc(i.text)}</li>`).join("")}</ul></div>`:""}
     ${wip.length?`<div class="small" style="margin-top:6px"><b>Daran arbeiten wir</b><ul class="plain">${wip.map(i=>`<li>${esc(i.text)}</li>`).join("")}</ul></div>`:""}`; }).join("")}
   ${recent.length?`<h3>Letzte Lektionen</h3><div class="tw"><table>${recent.map(l=>`<tr><td style="white-space:nowrap" class="num">${fmt(l.datum,1)}</td><td class="small">${esc(l.inhalt)}${l.aufgaben?`<br><span class="muted">Aufgaben: ${esc(l.aufgaben)}</span>`:""}</td></tr>`).join("")}</table></div>`:""}
@@ -3213,6 +3310,8 @@ document.addEventListener("click", ev => {
     case "att": { const l = getLesson(sid, card.dataset.d, true); l.status = l.status === b.dataset.st ? "" : b.dataset.st; saveL(l.id); render(); break; }
     case "lpdone": { const l = getLesson(sid, card.dataset.d, true); (s.lp ||= {})[b.dataset.i] = 2; (l.lpDone ||= []).push(b.dataset.i); if (!l.status) l.status = "anwesend"; saveL(l.id); save(); render(); break; }
     case "lp": { s.lp ||= {}; const v = ((s.lp[b.dataset.i]||0)+1)%3; if (v) s.lp[b.dataset.i] = v; else delete s.lp[b.dataset.i]; save(); render(); break; }
+    case "lpModus": s.lpKurz = b.dataset.v === "kurz"; save(); render(); break;
+    case "keOpen": keOpen(s); break;
     case "dstufe": detailStufe = b.dataset.v; render(); break;
     case "instr": { const v = b.dataset.v; s.instrumente = (s.instrumente||[]).includes(v) ? s.instrumente.filter(x=>x!==v) : [...(s.instrumente||[]), v]; save(); render(); break; }
     case "toggleAktiv": s.aktiv = s.aktiv === false; save(); render(); break;
