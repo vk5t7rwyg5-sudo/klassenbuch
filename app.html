@@ -972,7 +972,7 @@ function vDatenApp(){
     return;
   }
   app.innerHTML = `<h2>Einstellungen</h2>${rkCard()}<div class="grid set-g">${groups.map(([k, t, ic, sum, warn]) => `<a class="card set-t" href="#daten-${k}"><span class="set-i">${svg(ic)}</span><span class="set-x"><b>${t}</b><span class="small">${esc(sum)}</span>${warn ? `<span class="badge b-wa">${esc(warn)}</span>` : ""}</span><span class="set-c" aria-hidden="true">›</span></a>`).join("")}</div>
-  <p class="tiny" style="margin-top:20px">Klassenbuch · App-Version 2026.12.09-0713 · <a href="index.html#start">Startseite</a> · <a href="anleitung.html">Anleitung</a> · <a href="rechtliches.html" target="_blank" rel="noopener">Datenschutz und Nutzungsbedingungen</a></p>`;
+  <p class="tiny" style="margin-top:20px">Klassenbuch · App-Version 2026.12.10-2105 · <a href="index.html#start">Startseite</a> · <a href="anleitung.html">Anleitung</a> · <a href="rechtliches.html" target="_blank" rel="noopener">Datenschutz und Nutzungsbedingungen</a></p>`;
 }
 function acErr(e){
   const c = e && e.code;
@@ -1444,7 +1444,7 @@ document.addEventListener("click", ev => {
 /* ---------- Übungsseite für Kinder (Funktion «ub», Standard aus) ----------
    Pro Kind ein geheimer Link uebe.html#<k> (k = 16 Byte, base64url). Die Seite liegt verschlüsselt mit k auf dem Server
    (uput/uget, KbItems «ub:<t>», t = sha256(«klassenbuch-uebe-v1:<k>»), erste 32 Hex). Kein Login für die Kinder.
-   s.ub = {k}; pro Lektion l.ub = {plan: [{m, t}], rec: [{id, t, mime, dur, size, k, files, pend}]}.
+   s.ub = {k}; pro Lektion l.ub = {plan: [{m, t}], rec: [{id, t, mime, dur, size, k, files, pend, file?}]} (file = geladene Audiodatei statt Aufnahme).
    Aufnahmen: im Unterricht mit dem Mikrofon, je mit eigenem Schlüssel k (im verschlüsselten Seiteninhalt), als Stücke
    über upload/f/ wie die PDFs. Lokal im IndexedDB-Store «audio» unter «ub:<id>». Vorlagen für Übungspläne: db.ubTpl. */
 const ubOn = () => feat("ub") && !!acc;
@@ -1541,6 +1541,32 @@ async function ubRecDone(chunks, mime){
   setTimeout(ubTick, 300);
 }
 
+/* --- Audiodatei laden (MP3, M4A, WAV …): wie eine Aufnahme, das Kind spielt sie mit Tempo-Stufen ab --- */
+async function ubFile(sid, d, f){
+  if (!f) return;
+  if (!/^audio\//.test(f.type) && !/\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(f.name)){ toast("Das ist keine Audiodatei."); return; }
+  if (f.size > 60e6){ toast("Die Datei ist grösser als 60 MB. Nimm eine kürzere oder eine MP3."); return; }
+  const s = S(sid); if (!s) return;
+  const mime = f.type || ({mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", ogg: "audio/ogg", opus: "audio/ogg", flac: "audio/flac"})[f.name.split(".").pop().toLowerCase()];
+  const u8 = new Uint8Array(await f.arrayBuffer());
+  const dur = await new Promise(res => { const a = new Audio(), url = URL.createObjectURL(new Blob([u8], {type: mime}));
+    const end = v => { URL.revokeObjectURL(url); res(v); };
+    a.preload = "metadata"; a.onloadedmetadata = () => end(isFinite(a.duration) ? a.duration : 0); a.onerror = () => end(-1); a.src = url; setTimeout(() => end(0), 8000); });
+  if (dur < 0){ toast("Diese Datei kann der Browser nicht abspielen. Nimm eine MP3."); return; }
+  ubEnsure(s);
+  const l = ubLesson(sid, d), id = uid() + uid();
+  await idbPut("audio", "ub:" + id, {u8, mime});
+  l.ub.rec.push({id, t: f.name.replace(/\.[^.]+$/, "").slice(0, 80), mime, dur: Math.round(dur), size: u8.length, k: ub64(crypto.getRandomValues(new Uint8Array(32))), files: [], pend: true, file: 1});
+  saveL(l.id); render(); toast("Datei geladen. Sie erscheint auf der Übungsseite, sobald sie hochgeladen ist.");
+  setTimeout(ubTick, 300);
+}
+document.addEventListener("change", ev => {
+  const t = ev.target; if (!t.matches || !t.matches("input[data-ubf]")) return;
+  const card = t.closest("[data-sid]"); if (!card) return;
+  const fs = [...(t.files || [])]; t.value = "";
+  (async () => { for (const f of fs) await ubFile(card.dataset.sid, card.dataset.d, f); })();
+});
+
 /* --- Abspielen für die Lehrperson --- */
 let ubAud = null, ubPlay = "", ubUrls = {}, ubPlayRec = null;
 /* Zuschneiden: nur Anfang (a) und Ende (b) in Sekunden an der Aufnahme, die Datei bleibt unverändert */
@@ -1579,13 +1605,13 @@ function ubEd(s, d, l){
   const sum = [recs.length ? recs.length + " Aufnahme" + (recs.length > 1 ? "n" : "") : "", plan.length ? tot + " Min. Übungsplan" : ""].filter(Boolean).join(" · ");
   return `<details class="ub" ${recs.length || plan.length || live || ubLink === s.id ? "open" : ""}><summary class="small">Übungsseite für ${vn}${sum ? ` <span class="tiny">· ${sum}</span>` : ""}</summary>
   <div class="ub-b">
-    <div class="ub-h small">Aufnahmen zum Mitspielen</div>
+    <div class="ub-h small">Aufnahmen und Playbacks zum Mitspielen</div>
     ${recs.map(x => `<div class="ub-r"><button class="chip play ub-pl" data-ub="play" data-v="${x.id}" aria-label="${ubPlay === x.id ? "Anhalten" : "Abspielen"}">${ubPlay === x.id ? "❚❚" : "▶"}</button>
       <input data-ubr="${x.id}" value="${esc(x.t)}" aria-label="Name der Aufnahme"><span class="tiny num" title="${x.a || x.b ? "Zugeschnitten" : ""}">${x.a || x.b ? "✂ " : ""}${ubDur(ubLen(x))}</span>
       <button class="ghost small" data-ub="cut" data-v="${x.id}" aria-label="Aufnahme zuschneiden" title="Anfang und Ende kürzen" ${ubCut === x.id ? 'aria-pressed="true"' : ""}>✂</button>
       ${x.pend ? `<span class="tiny" title="Wird hochgeladen, sobald eine Verbindung besteht">⏳</span>` : ""}<button class="ghost small" data-ub="recDel" data-v="${x.id}" aria-label="Aufnahme löschen">×</button></div>${ubCut === x.id ? ubCutHtml(x) : ""}`).join("")}
     ${live ? `<div class="ub-live"><span class="ub-dot" aria-hidden="true"></span><b class="num" id="ubT">${ubDur((Date.now() - ubRec.t0) / 1000)}</b><span class="small muted">Aufnahme läuft …</span><button class="pri" data-ub="recStop">■ Stopp</button></div>`
-      : `<div class="row"><button data-ub="rec" ${ubRec ? "disabled" : ""}>🎙 Aufnahme starten</button></div>`}
+      : `<div class="row"><button data-ub="rec" ${ubRec ? "disabled" : ""}>🎙 Aufnahme starten</button><label class="btn" title="MP3 oder andere Audiodatei zum Mitspielen, z. B. ein Playback">♪ Datei laden<input type="file" data-ubf accept="audio/*,.mp3,.m4a,.wav" multiple hidden></label></div>`}
     <div class="ub-h small">Übungsplan mit Timer${plan.length ? ` <span class="tiny num">· total ${tot} Min.</span>` : ""}</div>
     ${plan.map((x, i) => `<div class="ub-p"><select data-ubm="${i}" aria-label="Dauer Block ${i + 1}">${opts(x.m)}</select><input data-ubt="${i}" value="${esc(x.t)}" placeholder="z. B. Töne finden" aria-label="Aufgabe Block ${i + 1}">
       <button class="ghost small" data-ub="pDel" data-v="${i}" aria-label="Block löschen">×</button></div>`).join("")}
