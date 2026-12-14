@@ -83,7 +83,7 @@ details{border-top:1px solid var(--bd);padding:8px 0}details summary{cursor:poin
 <li><b>Lehrplan:</b> Unter <b>Einstellungen → Unterricht → Lehrplan</b> wählst du die Instrumente, die du unterrichtest.</li>
 <li><b>Schulen:</b> Unter <b>Einstellungen → Unterricht → Schulen</b> trägst du die Schulen ein, an denen du unterrichtest.</li>
 <li><b>Schülerliste laden:</b> Unter <b>Einstellungen → Unterricht → Schülerlisten</b> → «Schülerliste laden» wählst du den Export aus Escada oder eine andere Liste (CSV, Excel oder PDF; gescannte PDFs gehen nicht). Du kannst mehrere Listen laden, zum Beispiel eine pro Schule. In der Vorschau wählst du pro Liste die Schule und pro Person, ob sie neu angelegt, als Gruppe zusammengefasst oder übersprungen wird. Übernommen werden Name, Geburtsdatum, Eltern, Telefon, E-Mail und Adresse. Später kannst du eine neue Liste laden: Bestehende Schüler:innen werden am Namen erkannt und nur ergänzt.</li>
-<li><b>Stundenplan ergänzen:</b> Unter <b>SuS</b> trägst du bei jedem Kind oder jeder Gruppe Wochentag, Zeit, Dauer, Instrument und Stufe ein. Kommt jemand nicht jede Woche, stellst du den <b>Rhythmus</b> auf «Unregelmässig» (siehe <a href="#alltag">Im Unterricht</a>).</li>
+<li><b>Stundenplan ergänzen:</b> Unter <b>SuS</b> trägst du bei jedem Kind oder jeder Gruppe Wochentag, Zeit, Dauer, Unterrichtsort, Instrument und Stufe ein. Kommt jemand zweimal pro Woche, stellst du den <b>Rhythmus</b> auf «Zweimal pro Woche» und trägst den zweiten Termin ein, auf Wunsch mit eigener Dauer und eigenem Ort. Kommt jemand nicht jede Woche, wählst du «Unregelmässig» (siehe <a href="#alltag">Im Unterricht</a>).</li>
 <li><b>Ferien:</b> Unter <b>Jahr → Kalender</b> als Termin mit dem Typ «Ferien» und Datum von bis. In Ferienwochen fallen die Lektionen weg. Steht der Name einer Schule im Feld «Ort», gelten die Ferien nur für diese Schule.</li>
 <li><b>Darstellung:</b> Unter <b>Einstellungen → Darstellung</b> wählst du das Farbschema (dunkel, hell oder wie das Gerät), die Farbwelt (Warm, Kühl oder Bunt mit eigenen Farben) und die Grösse von Schrift und Symbolen. Das gilt pro Gerät.</li>
 <li><b>Funktionen:</b> Unter <b>Einstellungen → Funktionen</b> schaltest du aus, was du nicht brauchst: Lehrplan, allgemeine Notizen, Stellvertretung, Geburtstage, Stiftnotizen, Handnotizen, Aufnahmen und Player, Stimmen als Ordner, Rechnungen. Deine Einträge bleiben dabei erhalten.</li>
@@ -132,7 +132,7 @@ details{border-top:1px solid var(--bd);padding:8px 0}details summary{cursor:poin
 <li>Tage, Schüler:innen und <b>Spalten</b> an- oder abwählen. Deine Spaltenauswahl bleibt gespeichert. Darunter siehst du eine Vorschau.</li>
 <li><b>«Als Excel exportieren»</b>: Auf iPad und iPhone öffnet sich das Teilen-Menü, so schickst du die Datei direkt per Mail. Am Mac und unter Windows landet sie im Download-Ordner. Von dort hängst du sie an eine Mail.</li>
 </ol>
-<p class="small">Standardmässig enthält die Excel-Datei pro Lektion Datum, Zeit, Dauer, Kinder mit Alter, Stufe, aktuelle Literatur, was zuletzt gearbeitet wurde (gelb hervorgehoben), Aufgaben, Kontakte der Eltern und das Stammblatt. Deine internen Lektionsnotizen kommen nie mit. Gib die Datei nur an die Stellvertretung weiter und lösche sie danach.</p>
+<p class="small">Standardmässig enthält die Excel-Datei pro Lektion Datum, Zeit, Dauer, Unterrichtsort, Kinder mit Alter, Stufe, aktuelle Literatur, was zuletzt gearbeitet wurde (gelb hervorgehoben), Aufgaben, Kontakte der Eltern und das Stammblatt. Deine internen Lektionsnotizen kommen nie mit. Gib die Datei nur an die Stellvertretung weiter und lösche sie danach.</p>
 
 <h2 id="rechnungen">7. Rechnungen für Privatlektionen</h2>
 <ol>
@@ -149,7 +149,7 @@ details{border-top:1px solid var(--bd);padding:8px 0}details summary{cursor:poin
 <li>Prüfe Titel, Frist und deine Unterrichtszeiten. Wähle die Schüler:innen aus und tippe auf <b>Links erstellen</b>.</li>
 <li>Schicke jeder Familie ihren persönlichen Link. Sie tragen ein, was gut passt und was notfalls geht, ohne die Einträge anderer zu sehen. Bei Gruppen bekommt jedes Kind einen eigenen Link. Die Seite gibt es auf Deutsch und Englisch.</li>
 <li>Tippe auf <b>Vorschlag berechnen</b>. Das Klassenbuch teilt alle ein und zeigt, wo es nicht aufgeht. Eine Lektion verschiebst du, indem du auf sie tippst.</li>
-<li>Mit <b>Zeiten den Familien zeigen</b> sehen die Familien ihre Lektion über denselben Link. <b>Ins Klassenbuch übernehmen</b> ändert Wochentag und Zeit sofort, mach das also erst zum Semesterbeginn.</li>
+<li>Mit <b>Zeiten den Familien zeigen</b> sehen die Familien ihre Lektion über denselben Link. <b>Ins Klassenbuch übernehmen</b> ändert Wochentag und Zeit sofort, mach das also erst zum Semesterbeginn. Bei «Zweimal pro Woche» wird nur der erste Termin geplant; der zweite bleibt stehen und gilt als belegt.</li>
 <li>Lösche die Planung am Schluss. Damit sind auch die Antworten weg und die Links funktionieren nicht mehr. Spätestens 60 Tage nach der Frist löscht der Server sie von selbst.</li>
 </ol>
 
@@ -158,7 +158,7 @@ details{border-top:1px solid var(--bd);padding:8px 0}details summary{cursor:poin
 <ol>
 <li>Unter <b>Einstellungen → Funktionen → Kalender-Abo</b> einschalten.</li>
 <li><b>«Link kopieren»</b> und im Kalenderprogramm als Abonnement hinzufügen. Die App zeigt dir, wo das in Outlook, Apple und Google geht.</li>
-<li>Mit dem Schalter <b>«Namen im Kalender»</b> bestimmst du, ob die Namen der Kinder erscheinen. Ausgeschaltet steht nur «Lektion» und die Schule da.</li>
+<li>Mit dem Schalter <b>«Namen im Kalender»</b> bestimmst du, ob die Namen der Kinder und der Unterrichtsort erscheinen. Ausgeschaltet steht nur «Lektion» und die Schule da.</li>
 </ol>
 <div class="note"><b>Wichtig:</b> Diese Terminliste liegt <b>nicht verschlüsselt</b> auf dem Server, sonst könnte dein Kalender sie nicht lesen. Wer den Link kennt, sieht sie. Gib ihn nicht weiter. «Neuer Link» macht den alten ungültig, Ausschalten löscht die Liste auf dem Server.</div>
 

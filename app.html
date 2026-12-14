@@ -163,6 +163,7 @@ button:disabled{opacity:.4;cursor:default}
 .song-f{margin-bottom:12px}.ed-lit{margin-top:8px}.ed-lit summary{cursor:pointer;color:var(--ac);padding:4px 0}.ld-d{width:auto;height:32px;line-height:30px;margin-top:4px;padding:0 6px;font-size:13px}
 main{padding-bottom:calc(60px + var(--mph,0px))}
 #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px) + var(--mph,0px))}
+.f2{grid-template-columns:repeat(auto-fill,minmax(min(170px,calc(50% - 5px)),1fr))}.f2>.sf-2{grid-column:1/-1;background:var(--soft);border-radius:12px;padding:10px 12px;margin:2px 0}.sf-2 .f{margin-top:6px}
 .fr-z{margin-top:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}.fr-z>div{flex:1 1 140px;max-width:200px;min-width:0}.fr-z label{margin-top:0}.fr-z .del{flex:none}.pk-add{margin-top:8px;align-self:flex-start}.fr-f{margin-bottom:12px}
 .set-g{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}.set-t{display:flex;gap:14px;align-items:center;text-decoration:none;color:inherit;min-height:92px}
 .set-i{flex:none;width:44px;height:44px;border-radius:50%;background:var(--card);display:grid;place-items:center}.set-i svg{width:22px;height:22px}
@@ -903,11 +904,11 @@ function abCard(){
 /* --- Datenexport als CSV (Semikolon, UTF-8 mit BOM: öffnet direkt in Excel/Numbers) --- */
 function expRows(kind){
   const nm = id => (S(id) || {}).name || "", sn = (a, b) => a.localeCompare(b, "de");
-  if (kind === "sus") return [["Name","Typ","Mitglieder","Schule","Verrechnung","Aktiv","Wochentag","Zeit","Dauer (Min.)","Rhythmus","Instrument / Stufe","Bereiche","Seit","Geburtsdatum","Eltern","Telefon","E-Mail","Adresse","Bemerkung"],
-    ...db.students.slice().sort((a, b) => sn(a.name, b.name)).map(s => { const k = kOf(s); return [s.name, s.typ, s.typ === "Gruppe" ? gMembers(s).map(x => x.name).join(", ") : "", s.schule, s.verr || "", s.aktiv === false ? "nein" : "ja",
-      isFrei(s) ? "" : TAGE[s.tag] || "", s.zeit, s.dauer, isFrei(s) ? "unregelmässig" : "wöchentlich", sStufeL(s), sAP(s) ? (s.instrumente || []).join(", ") : "", s.seit, (s.stammblatt || {}).geburt || "", s.eltern, k.tel, k.mail, k.adresse, s.bemerkung]; })];
-  if (kind === "lek") return [["Datum","Zeit","Schüler:in","Schule","Status","Einstieg","Inhalt","Aufgaben","Notiz"],
-    ...db.lessons.slice().sort((a, b) => a.datum.localeCompare(b.datum) || sn(nm(a.sid), nm(b.sid))).map(l => [l.datum, l.zeit || (S(l.sid) || {}).zeit || "", nm(l.sid), (S(l.sid) || {}).schule || "", l.status, l.warmup, l.inhalt, l.aufgaben, l.notiz])];
+  if (kind === "sus") return [["Name","Typ","Mitglieder","Schule","Verrechnung","Aktiv","Wochentag","Zeit","Dauer (Min.)","Rhythmus","Instrument / Stufe","Bereiche","Seit","Geburtsdatum","Eltern","Telefon","E-Mail","Adresse","Bemerkung","Unterrichtsort","2. Wochentag","2. Zeit","2. Dauer (Min.)","2. Unterrichtsort"],
+    ...db.students.slice().sort((a, b) => sn(a.name, b.name)).map(s => { const k = kOf(s), x = (!isFrei(s) && slots(s)[1]) || {}; return [s.name, s.typ, s.typ === "Gruppe" ? gMembers(s).map(x => x.name).join(", ") : "", s.schule, s.verr || "", s.aktiv === false ? "nein" : "ja",
+      isFrei(s) ? "" : TAGE[s.tag] || "", s.zeit, s.dauer, isFrei(s) ? "unregelmässig" : isZwei(s) ? "zweimal pro Woche" : "wöchentlich", sStufeL(s), sAP(s) ? (s.instrumente || []).join(", ") : "", s.seit, (s.stammblatt || {}).geburt || "", s.eltern, k.tel, k.mail, k.adresse, s.bemerkung, s.ort, TAGE[x.tag] || "", x.zeit, x.dauer, x.ort]; })];
+  if (kind === "lek") return [["Datum","Zeit","Schüler:in","Schule","Unterrichtsort","Status","Einstieg","Inhalt","Aufgaben","Notiz"],
+    ...db.lessons.slice().sort((a, b) => a.datum.localeCompare(b.datum) || sn(nm(a.sid), nm(b.sid))).map(l => [l.datum, l.zeit || slotAm(S(l.sid) || {}, l.datum).zeit, nm(l.sid), (S(l.sid) || {}).schule || "", slotAm(S(l.sid) || {}, l.datum).ort, l.status, l.warmup, l.inhalt, l.aufgaben, l.notiz])];
   if (kind === "ter") return [["Datum","Bis","Typ","Titel","Ort / Zeit","Teilnehmende","Notiz"],
     ...db.events.slice().sort((a, b) => (a.datum || "").localeCompare(b.datum || "")).map(e => [e.datum, e.bis, e.typ, e.titel, e.ort, (e.sids || []).map(nm).filter(Boolean).join(", "), e.notiz])];
   if (kind === "rg") return [["Nummer","Datum","Name","Betrag (CHF)","Bezahlt","Posten"],
@@ -978,7 +979,7 @@ function vDatenApp(){
     return;
   }
   app.innerHTML = `<h2>Einstellungen</h2>${rkCard()}<div class="grid set-g">${groups.map(([k, t, ic, sum, warn]) => `<a class="card set-t" href="#daten-${k}"><span class="set-i">${svg(ic)}</span><span class="set-x"><b>${t}</b><span class="small">${esc(sum)}</span>${warn ? `<span class="badge b-wa">${esc(warn)}</span>` : ""}</span><span class="set-c" aria-hidden="true">›</span></a>`).join("")}</div>
-  <p class="tiny" style="margin-top:20px">Klassenbuch · App-Version 2026.12.10-2143 · <a href="index.html#start">Startseite</a> · <a href="anleitung.html">Anleitung</a> · <a href="rechtliches.html" target="_blank" rel="noopener">Datenschutz und Nutzungsbedingungen</a></p>`;
+  <p class="tiny" style="margin-top:20px">Klassenbuch · App-Version 2026.12.14-0858 · <a href="index.html#start">Startseite</a> · <a href="anleitung.html">Anleitung</a> · <a href="rechtliches.html" target="_blank" rel="noopener">Datenschutz und Nutzungsbedingungen</a></p>`;
 }
 function acErr(e){
   const c = e && e.code;
@@ -1097,7 +1098,7 @@ function plEnd(frist){ return new Date(frist + "T23:59:59").getTime(); }
 
 function plNew(){
   const fen = {};
-  for (const s of sorted()){ if (!s.tag || !s.zeit || isFrei(s)) continue; const k = s.tag + "|" + (s.schule || ""), a = plM(s.zeit), e = a + (s.dauer || 30); if (!fen[k]) fen[k] = {tag: s.tag, von: a, bis: e, schule: s.schule || ""}; fen[k].von = Math.min(fen[k].von, a); fen[k].bis = Math.max(fen[k].bis, e); }
+  for (const s of sorted()){ if (!s.tag || isFrei(s)) continue; for (const x of slots(s)){ if (!x.zeit) continue; const k = x.tag + "|" + (s.schule || ""), a = plM(x.zeit), e = a + (x.dauer || 30); if (!fen[k]) fen[k] = {tag: x.tag, von: a, bis: e, schule: s.schule || ""}; fen[k].von = Math.min(fen[k].von, a); fen[k].bis = Math.max(fen[k].bis, e); } }
   const r = {id: uid(), titel: "Nächstes Semester", lp: (db.rechnung && db.rechnung.name) || "", frist: iso(addDays(new Date(), 14)), raster: 30, wechsel: 15, pause: 0, hinweis: "",
     fenster: Object.values(fen).sort((a, b) => a.tag - b.tag || a.von - b.von).map(w => ({...w, von: plT(w.von), bis: plT(w.bis)})), sids: plPick().filter(s => !isFrei(s)).map(s => s.id), links: {}, assign: {}, sent: 0, shared: false, dirty: false};
   if (!r.fenster.length) r.fenster.push({tag: 1, von: "13:00", bis: "18:00", schule: ""});
@@ -1107,7 +1108,7 @@ function plNew(){
 function plForm(r, s, l){
   const a = r.shared && r.assign[s.id], win = a ? plWins(r, s).find(w => w.tag === a.tag && plM(a.zeit) >= plM(w.von) && plM(a.zeit) < plM(w.bis)) : null;
   return {v: 1, titel: r.titel, lp: r.lp, name: l.label, dauer: s.dauer || 30, raster: r.raster, frist: r.frist, hinweis: r.hinweis,
-    fenster: plWins(r, s).map(w => ({tag: w.tag, von: w.von, bis: w.bis})), res: a ? {tag: a.tag, zeit: a.zeit, ort: (win && win.schule) || s.schule || ""} : null};
+    fenster: plWins(r, s).map(w => ({tag: w.tag, von: w.von, bis: w.bis})), res: a ? {tag: a.tag, zeit: a.zeit, ort: [(win && win.schule) || s.schule, !(win && win.schule) || win.schule === s.schule ? s.ort : ""].filter(Boolean).join(", ")} : null};
 }
 async function plPublish(r){
   const bad = r.sids.map(S).filter(s => s && !plWins(r, s).length);
@@ -1143,8 +1144,11 @@ async function plLoad(r){
 }
 
 /* --- Rechnen --- */
+/* Zweite Wochentermine (Rhythmus «Zweimal pro Woche») sind nicht Teil der Planung. Sie bleiben stehen und gelten als belegt. */
+const plZwei = r => r.sids.map(S).filter(s => s && slots(s)[1]);
 function plEntries(r){
   const ans = pl.ans[r.id] || {};
+  const fest = plZwei(r).filter(s => !plGone(s)).map(s => { const x = slots(s)[1], m = x.zeit ? plM(x.zeit) : -1; return {id: s.id, tag: x.tag, start: m, end: m < 0 ? -1 : m + (x.dauer || 30), schule: s.schule || ""}; });
   const step = [15, 10, 5].find(n => r.raster % n === 0 && r.pause % n === 0 && r.sids.map(S).every(s => !s || (s.dauer || 30) % n === 0)) || 1;
   return r.sids.map(S).filter(Boolean).map(s => {
     const links = (r.links && r.links[s.id]) || [], got = links.map(l => ({l, a: ans[l.k]}));
@@ -1158,7 +1162,8 @@ function plEntries(r){
         const id = w.tag + "-" + m; if (seen.has(id)) continue; seen.add(id);
         let v = 2;
         for (let c = Math.floor(m / ra) * ra; c < m + e.dur && v; c += ra) v = Math.min(v, lvl(w.tag + "-" + plT(c)));
-        if (v) e.cands.push({tag: w.tag, start: m, end: m + e.dur, lvl: v, schule: w.schule || s.schule || ""});
+        const c = {tag: w.tag, start: m, end: m + e.dur, lvl: v, schule: w.schule || s.schule || ""};
+        if (v && !fest.some(f => f.id === s.id ? f.tag === c.tag : f.start >= 0 && plClash(r, f, c))) e.cands.push(c);
       }
     }
     return e;
@@ -1275,7 +1280,7 @@ function vPlanung(){
     <div style="margin-top:10px"><label for="pl-hi">Hinweis an die Familien (freiwillig)</label><textarea id="pl-hi" data-plf="hinweis">${esc(r.hinweis)}</textarea></div>
     <h3>Deine Unterrichtszeiten</h3><div class="pl-l">${r.fenster.map((w, i) => `<div class="pl-w"><select aria-label="Tag" data-plw="${i}:tag" data-num>${TAGE.map((t, n) => n ? `<option value="${n}" ${w.tag === n ? "selected" : ""}>${t}</option>` : "").join("")}</select><input type="time" aria-label="Von" data-plw="${i}:von" value="${esc(w.von)}"><input type="time" aria-label="Bis" data-plw="${i}:bis" value="${esc(w.bis)}"><select aria-label="Schule" data-plw="${i}:schule">${schOpts(w.schule)}</select><button class="ghost del small" data-pl="winDel" data-v="${i}" aria-label="Zeit entfernen">✕</button></div>`).join("")}</div>
     <button class="small" style="margin-top:8px" data-pl="winAdd">Zeit hinzufügen</button>`;
-  const picks = `<div class="row" style="margin-bottom:8px"><button class="small" data-pl="all">Alle</button><button class="small" data-pl="none">Keine</button></div><div class="row">${sorted().map(s => `<button class="chip ${r.sids.includes(s.id) ? "on" : ""}" data-pl="tog" data-v="${s.id}">${esc(s.name)} <span class="num tiny">${s.dauer || 30}′</span>${s.ab && s.ab > today() ? ` <span class="tiny">neu ab ${fmt(s.ab, 1)}</span>` : plGone(s) ? ` <span class="tiny">aufgelöst</span>` : ""}</button>`).join("")}</div>`;
+  const picks = `<div class="row" style="margin-bottom:8px"><button class="small" data-pl="all">Alle</button><button class="small" data-pl="none">Keine</button></div><div class="row">${sorted().map(s => `<button class="chip ${r.sids.includes(s.id) ? "on" : ""}" data-pl="tog" data-v="${s.id}">${esc(s.name)} <span class="num tiny">${s.dauer || 30}′</span>${slots(s)[1] ? ` <span class="tiny">1. Termin</span>` : ""}${s.ab && s.ab > today() ? ` <span class="tiny">neu ab ${fmt(s.ab, 1)}</span>` : plGone(s) ? ` <span class="tiny">aufgelöst</span>` : ""}</button>`).join("")}</div>${plZwei(r).length ? `<p class="tiny" style="margin-bottom:0">Geplant wird nur der erste Termin. Diese zweiten Termine bleiben und gelten als belegt: ${esc(plZwei(r).map(s => { const x = slots(s)[1]; return s.name + " " + TAGE[x.tag] + " " + x.zeit; }).join(", "))}.</p>` : ""}`;
   const stat = e => e.links.map(l => { const a = ans[l.k], name = e.links.length > 1 ? esc(l.label) : "", mail = e.links.length > 1 ? (plPeople(e.s).find(p => p.m === l.m) || {}).mail : e.s.mail;
     const body = `Hallo\n\nBitte trage bis ${fmt(r.frist, 1)} ein, wann ${l.label} im ${r.titel} Zeit für den Unterricht hat:\n${plUrl(l.k)}\n\nDer Link ist persönlich. Bitte nicht weiterleiten.\n\nLiebe Grüsse\n${r.lp}`;
     return `<div class="row small"><span class="badge ${a ? (a.u ? "b-wa" : "b-ok") : "b-gr"}">${a ? (a.u ? "Plan offen" : "✓ eingetragen") : "fehlt"}</span>${name ? `<span>${name}</span>` : ""}<span class="sp"></span><button class="ghost small" data-pl="copy" data-v="${esc(l.k)}">Link kopieren</button>${mail ? `<a class="btn ghost small" style="border-color:transparent" href="mailto:${esc(mail)}?subject=${encodeURIComponent(r.titel + ": Unterrichtszeiten")}&body=${encodeURIComponent(body)}">E-Mail</a>` : ""}</div>`; }).join("");
@@ -1374,27 +1379,31 @@ function calIcs(){
   const nm = !!(db.cal && db.cal.names), now = new Date(), sy = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
   const from = sy + "-08-01", to = (sy + 1) + "-07-31", Z = "TZID=Europe/Zurich", L = [], ev = a => { L.push("BEGIN:VEVENT", "DTSTAMP:20250101T000000Z", ...a, "END:VEVENT"); };
   const sum = s => nm ? "Lektion: " + s.name : "Lektion";
+  // Unterrichtsort nur zusammen mit den Namen: Er kann eine Privatadresse sein, und die Liste ist unverschlüsselt
+  const loc = (s, ort) => [nm ? ort : "", s.schule].filter(Boolean).join(", ");
   for (const s of sorted()){
     if (isFrei(s)) continue; if (!s.tag) continue;
-    const z = calT(s.zeit); let d0 = parse(s.ab && s.ab > from ? s.ab : from); while (((d0.getDay() + 6) % 7) + 1 !== s.tag) d0 = addDays(d0, 1);
+    slots(s).forEach((x, n) => {
+    const z = calT(x.zeit); let d0 = parse(s.ab && s.ab > from ? s.ab : from); while (((d0.getDay() + 6) % 7) + 1 !== x.tag) d0 = addDays(d0, 1);
     const ex = []; for (let d = d0; iso(d) <= to; d = addDays(d, 7)){ const ds = iso(d), l = db.lessons.find(x => x.sid === s.id && x.datum === ds); if (ferienAm(ds, s) || (l && l.status === "ausgefallen")) ex.push(ds); }
-    const a = ["UID:kb-" + s.id + "@klassen-buch.ch", "SUMMARY:" + calEsc(sum(s))];
+    const a = ["UID:kb-" + s.id + (n ? "-2" : "") + "@klassen-buch.ch", "SUMMARY:" + calEsc(sum(s))];
     if (z){
-      a.push(`DTSTART;${Z}:${calD(iso(d0))}T${z}00`, `DTEND;${Z}:${calD(iso(d0))}T${calAdd(s.zeit, s.dauer)}00`, "RRULE:FREQ=WEEKLY;UNTIL=" + calD(to) + "T215959Z");
+      a.push(`DTSTART;${Z}:${calD(iso(d0))}T${z}00`, `DTEND;${Z}:${calD(iso(d0))}T${calAdd(x.zeit, x.dauer)}00`, "RRULE:FREQ=WEEKLY;UNTIL=" + calD(to) + "T215959Z");
       if (ex.length) a.push(`EXDATE;${Z}:` + ex.map(d => calD(d) + "T" + z + "00").join(","));
     } else {
       a.push("DTSTART;VALUE=DATE:" + calD(iso(d0)), "DTEND;VALUE=DATE:" + calD(iso(addDays(d0, 1))), "RRULE:FREQ=WEEKLY;UNTIL=" + calD(to));
       if (ex.length) a.push("EXDATE;VALUE=DATE:" + ex.map(calD).join(","));
     }
-    if (s.schule) a.push("LOCATION:" + calEsc(s.schule));
+    if (loc(s, x.ort)) a.push("LOCATION:" + calEsc(loc(s, x.ort)));
     ev(a);
+    });
   }
   for (const l of db.lessons.slice().sort((x, y) => x.datum.localeCompare(y.datum))){
     const s = S(l.sid); if (!s || s.aktiv === false || !isFrei(s) || l.datum < from || l.datum > to || l.status === "ausgefallen") continue;
     const zs = l.zeit || s.zeit || "", z = calT(zs), a = ["UID:kb-l-" + l.id + "@klassen-buch.ch", "SUMMARY:" + calEsc(sum(s))];
     if (z) a.push(`DTSTART;${Z}:${calD(l.datum)}T${z}00`, `DTEND;${Z}:${calD(l.datum)}T${calAdd(zs, s.dauer)}00`);
     else a.push("DTSTART;VALUE=DATE:" + calD(l.datum), "DTEND;VALUE=DATE:" + calD(iso(addDays(parse(l.datum), 1))));
-    if (s.schule) a.push("LOCATION:" + calEsc(s.schule));
+    if (loc(s, s.ort)) a.push("LOCATION:" + calEsc(loc(s, s.ort)));
     ev(a);
   }
   for (const e of db.events){
@@ -1426,7 +1435,7 @@ function calCard(){
     <button class="chip ${on ? "on" : ""}" data-a="calOn" aria-pressed="${on}" aria-label="Kalender-Abo">${on ? "Ein" : "Aus"}</button></div>
   ${on ? `<div style="margin-top:12px"><label for="cal-url">Abo-Link</label><input id="cal-url" readonly value="${esc(web)}" onfocus="this.select()">
     <div class="row" style="margin-top:8px"><button class="small" data-a="calCopy">Link kopieren</button><button class="ghost small" data-a="calNew">Neuer Link</button><span class="sp"></span><span class="tiny">${esc(calMsg || "Wird gleich hochgeladen …")}</span></div>
-    <div class="row" style="flex-wrap:nowrap;margin-top:12px"><div style="flex:1;min-width:0"><b class="small">Namen im Kalender</b><div class="tiny">Aus: nur «Lektion» und die Schule. Ein: «Lektion: Vorname Name», bei Terminen auch die Mitwirkenden.</div></div>
+    <div class="row" style="flex-wrap:nowrap;margin-top:12px"><div style="flex:1;min-width:0"><b class="small">Namen im Kalender</b><div class="tiny">Aus: nur «Lektion» und die Schule. Ein: «Lektion: Vorname Name» und der Unterrichtsort, bei Terminen auch die Mitwirkenden.</div></div>
     <button class="chip ${c.names ? "on" : ""}" data-a="calNames" aria-pressed="${!!c.names}" aria-label="Namen im Kalender">${c.names ? "Ein" : "Aus"}</button></div>` : ""}
   <p class="tiny" style="margin:12px 0 0">Wichtig: Diese Terminliste liegt <b>nicht verschlüsselt</b> auf dem Server, sonst könnte dein Kalender sie nicht lesen. Wer den Link kennt, sieht sie. Gib ihn nicht weiter; «Neuer Link» macht den alten ungültig.
   ${on ? `<br>Einrichten: Outlook «Kalender hinzufügen → Aus dem Internet abonnieren», Apple «Ablage → Neues Kalenderabonnement», Google Kalender «Weitere Kalender → Per URL» (dort den https-Link nehmen: ersetze «webcal:» durch «https:»). Kalender aktualisieren sich je nach Programm nach 1 bis 24 Stunden.` : ""}</p></div>`;
@@ -1916,9 +1925,22 @@ function keSection(s){
 function attendance(sid){ const l = db.lessons.filter(x => x.sid === sid && x.status); return {a:l.filter(x => x.status === "anwesend").length, n:l.filter(x => x.status !== "ausgefallen").length, e:l.filter(x=>x.status==="entschuldigt").length, u:l.filter(x=>x.status==="unentschuldigt").length}; }
 const eventsOf = sid => db.events.filter(e => (e.sids||[]).includes(sid)).sort((a,b) => a.datum.localeCompare(b.datum));
 const nextEvent = sid => eventsOf(sid).find(e => (e.bis||e.datum) >= today());
-function lessonDate(s, mon){ return iso(addDays(mon, (s.tag||1)-1)); }
+function lessonDate(s, mon, tag){ return iso(addDays(mon, (tag||s.tag||1)-1)); }
 /* Unregelmässige Lektionen: s.rhythmus === "frei", jede Lektion hat ihr eigenes Datum (und l.zeit) */
 const isFrei = s => s.rhythmus === "frei";
+/* Feste Wochentermine: einer, oder zwei bei s.rhythmus === "zwei" (s.tag2, zeit2, dauer2, ort2; Dauer und Ort leer = wie beim ersten).
+   Die zwei Termine liegen immer an verschiedenen Tagen, weil eine Lektion über Schüler:in + Datum bestimmt ist. */
+const isZwei = s => s.rhythmus === "zwei";
+function slots(s){
+  const a = {tag: s.tag || 0, zeit: s.zeit || "", dauer: s.dauer || 0, ort: s.ort || ""};
+  return isZwei(s) && s.tag && s.tag2 && s.tag2 !== s.tag ? [a, {tag: s.tag2, zeit: s.zeit2 || "", dauer: s.dauer2 || a.dauer, ort: s.ort2 || a.ort}] : [a];
+}
+const slotAm = (s, d) => { const l = slots(s); return (!isFrei(s) && l.find(x => x.tag === wdOf(d))) || l[0]; };
+const slotsW = s => slots(s).sort((a, b) => a.tag - b.tag); // nach Wochentag
+const slotMin = s => [...new Set((isFrei(s) ? [{dauer: s.dauer}] : slotsW(s)).map(x => x.dauer).filter(Boolean))].map(x => x + "'").join(" / ");
+const slotTxt = s => isFrei(s) ? ["unregelm.", s.zeit].filter(Boolean).join(" ") : slotsW(s).map(x => [TAGE[x.tag], x.zeit].filter(Boolean).join(" ")).filter(Boolean).join(" + ");
+const orte = () => [...new Set(db.students.flatMap(s => [s.ort, s.ort2]).map(x => (x || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "de"));
+const ortTxt = s => [...new Set(slotsW(s).map(x => x.ort).filter(Boolean))].join(" / ");
 const wdOf = d => (parse(d).getDay() + 6) % 7 + 1, TG = w => TAGE[w] || "So";
 const freiDate = {};
 const hnHas = l => !!(l && l.hn && (l.hn.s || []).length);
@@ -1933,7 +1955,7 @@ function weekList(mon){
       // Ohne Lektion in dieser Woche: trotzdem anzeigen; die Lektion entsteht beim ersten Eintrag
       if (!ls.length){ const fd = freiDate[s.id]; out.push({s, d: fd && fd >= a && fd <= b ? fd : t >= a && t <= b ? t : a, z: s.zeit || "", w: 8, frei: true, neu: true}); }
     }
-    else { const d = lessonDate(s, mon); if (s.ab && d < s.ab) continue; if (!ferienAm(d, s)) out.push({s, d, z: s.zeit || "", w: s.tag || 0}); }
+    else for (const x of slots(s)){ const d = lessonDate(s, mon, x.tag); if (s.ab && d < s.ab) continue; if (!ferienAm(d, s)) out.push({s, d, z: x.zeit, w: x.tag}); }
   }
   return out.sort((x, y) => (x.w || 9) - (y.w || 9) || (x.z || "99").localeCompare(y.z || "99") || x.s.name.localeCompare(y.s.name));
 }
@@ -2305,7 +2327,7 @@ function gmMove(s, i){
     const v = sel.value; if (v === "ng" && !neu.value.trim()){ neu.focus(); return; }
     const dt = wann.value === "now" ? "" : wann.value === "sem" ? sem : ab.value; if (wann.value === "d" && !/^\d{4}-\d\d-\d\d$/.test(dt)){ ab.focus(); return; }
     const later = dt && dt > today(); d.close();
-    const base = () => ({id: uid(), schule: s.schule, mitglieder: "", tag: 0, zeit: "", dauer: s.dauer || 30, stufe: s.stufe || "Unterstufe",
+    const base = () => ({id: uid(), schule: s.schule, mitglieder: "", tag: 0, zeit: "", dauer: s.dauer || 30, ort: s.ort || "", stufe: s.stufe || "Unterstufe",
       instrumente: (s.instrumente || []).slice(), msStufe: s.msStufe || "1", msInstr: s.msInstr, seit: dt || today(),
       eltern: "", tel: "", mail: "", adresse: "", kontakt: "", bemerkung: "", lp: JSON.parse(JSON.stringify(s.lp || {})), aktiv: true, ...(later ? {ab: dt} : {})});
     const {mv: _, ...cx} = x; let t = null, msg;
@@ -2415,19 +2437,19 @@ function stvInit(){
 function stvLessons(){
   const out = []; if (!stv.von || !stv.bis || stv.bis < stv.von) return out;
   for (let mon = monday(parse(stv.von)); iso(mon) <= stv.bis; mon = addDays(mon, 7))
-    for (const s of sorted()){ if (!s.tag || isFrei(s)) continue; const d = lessonDate(s, mon); if (d < stv.von || d > stv.bis || ferienAm(d, s)) continue; out.push({s, d}); }
+    for (const s of sorted()){ if (!s.tag || isFrei(s)) continue; for (const x of slots(s)){ const d = lessonDate(s, mon, x.tag); if (d < stv.von || d > stv.bis || ferienAm(d, s)) continue; out.push({s, d}); } }
   db.lessons.forEach(l => { const s = S(l.sid); if (s && s.aktiv !== false && isFrei(s) && l.datum >= stv.von && l.datum <= stv.bis) out.push({s, d: l.datum}); });
-  return out.sort((a, b) => a.d.localeCompare(b.d) || (a.s.zeit || "99").localeCompare(b.s.zeit || "99"));
+  return out.sort((a, b) => a.d.localeCompare(b.d) || (slotAm(a.s, a.d).zeit || "99").localeCompare(slotAm(b.s, b.d).zeit || "99"));
 }
 const stvSel = all => all.filter(x => !stv.offTage.has(x.d) && !stv.offKids.has(x.s.id));
 function stvRow({s, d}){
   const grp = s.typ === "Gruppe", m = grp ? gMembers(s) : [];
   const per = f => { if (!grp) return f(s); const r = m.map(x => { const v = f(x); return v ? (x.name ? x.name.split(" ")[0] + ": " : "") + v : ""; }).filter(Boolean).join("\n"); return r || f(s); };
   const last = lessonsOf(s.id).find(l => l.datum < d && (l.inhalt || l.aufgaben || l.warmup));
-  const zt = (isFrei(s) && (getLesson(s.id, d) || {}).zeit) || s.zeit || "";
-  return {key: s.id + "|" + d, datum: TG(wdOf(d)) + " " + fmt(d), zeit: [zt, s.dauer ? s.dauer + "'" : ""].filter(Boolean).join(" · "),
+  const sl = slotAm(s, d), zt = (isFrei(s) && (getLesson(s.id, d) || {}).zeit) || sl.zeit;
+  return {key: s.id + "|" + d, datum: TG(wdOf(d)) + " " + fmt(d), zeit: [zt, sl.dauer ? sl.dauer + "'" : ""].filter(Boolean).join(" · "),
     name: grp ? s.name + "\n" + m.map(x => x.name + (ageOf(x.geburt) !== null ? " (" + ageOf(x.geburt) + ")" : "")).join("\n") : s.name + (alter(s) !== null ? " (" + alter(s) + ")" : ""),
-    schule: s.schule || "", stufe: sStufeL(s) || "", instr: sInstrList(s).join(", "),
+    schule: s.schule || "", ort: sl.ort, stufe: sStufeL(s) || "", instr: sInstrList(s).join(", "),
     kontakt: per(x => [x.eltern || "", kOf(x).tel, kOf(x).mail].filter(Boolean).join("\n")),
     lit: curLit(s).map(x => litLabel(x) + (x.seite ? ", S. " + x.seite : "")).join("\n"),
     inhalt: last ? fmt(last.datum) + " " + [last.warmup, last.inhalt].filter(Boolean).join("; ") + (last.aufgaben ? "\nAufgaben: " + last.aufgaben : "") : "", bem: s.bemerkung || "", n1: "", n2: "", n3: "",
@@ -2435,11 +2457,11 @@ function stvRow({s, d}){
       : SB.filter(([k]) => ((s.stammblatt || {})[k] || "").trim()).map(([k, lab]) => lab + ": " + s.stammblatt[k].trim()).join("\n")};
 }
 // [Schlüssel, Überschrift, Breite, hervorgehoben, standardmässig aus]
-const STV_COLS = [["datum","Tag",10],["zeit","Zeit",10],["name","Schüler:in / Gruppe",24],["schule","Schule",10,0,1],["stufe","Stufe",9],["instr","Instrumente",16,0,1],
+const STV_COLS = [["datum","Tag",10],["zeit","Zeit",10],["name","Schüler:in / Gruppe",24],["schule","Schule",10,0,1],["ort","Unterrichtsort",18],["stufe","Stufe",9],["instr","Instrumente",16,0,1],
   ["lit","Aktuelle Literatur",30],["inhalt","Zuletzt gearbeitet",38],["bem","Bemerkung",24,0,1],["kontakt","Eltern / Kontakt",28],["sb","Stammblatt",40],
   ["n1","Notizen Stv.: Warm-up",24,1],["n2","Notizen Stv.: Gearbeitet",28,1],["n3","Notizen Stv.: Hausaufgaben",24,1]];
 const STV_KEY = ["key", "Schlüssel (nicht ändern)", 12, 0, 0, 1];
-const stvCols = () => STV_COLS.filter(c => db.stvCols && db.stvCols.includes("v2") ? db.stvCols.includes(c[0]) : !c[4]);
+const stvCols = () => STV_COLS.filter(c => db.stvCols && db.stvCols.includes("v2") ? db.stvCols.includes(c[0]) : c[0] === "ort" ? orte().length > 0 : !c[4]);
 // Ausgefüllte Excel-Datei lesen: Notizen der Stellvertretung in die Lektionen eintragen (ergänzt, ersetzt nie)
 async function stvImport(file){
   let rows; try { rows = await xlsxRows(await file.arrayBuffer()); } catch(e) { toast("Die Datei konnte nicht gelesen werden."); return; }
@@ -2613,25 +2635,26 @@ const rgKey = (sid, d) => sid + "|" + d, chf = n => (+n).toFixed(2);
 const rgDay = d => (TAGE[(parse(d).getDay() + 6) % 7 + 1] || "So") + " " + fmt(d, 1);
 function rgBilled(){ const m = {}; (db.invoices || []).forEach(i => i.items.forEach(x => { if (x.d) m[rgKey(i.sid, x.d)] = i; })); return m; }
 function rgItems(s){
-  const bill = rgBilled(), t = rg.bis || today(), min = s.dauer || 30, price = Math.round(rgCfg().tarif * min / 30 * 20) / 20, main = [], more = [], by = {};
+  const bill = rgBilled(), t = rg.bis || today(), min = s.dauer || 30, mp = d => { const min = slotAm(s, d).dauer || 30; return {min, chf: Math.round(rgCfg().tarif * min / 30 * 20) / 20}; }, main = [], more = [], by = {};
   if (isAbo(s)){
     const {abos, over} = aboCalc(s), inv = aboInv();
     abos.filter(a => !inv[a.id]).forEach(a => main.push({k: "abo:" + a.id, abo: a.id, von: a.von, n: +a.n || 0, min, chf: aboPreis(s, a), st: "Abo", def: true}));
-    over.forEach(d => { if (d <= t) main.push({d, min, chf: price, st: "ausserhalb Abo", def: true}); });
+    over.forEach(d => { if (d <= t) main.push({d, ...mp(d), st: "ausserhalb Abo", def: true}); });
     return {main, more};
   }
   if ((s.abos || []).length){ const {abos} = aboCalc(s), inv = aboInv(); abos.forEach(a => { if (inv[a.id]) a.used.forEach(d => bill[rgKey(s.id, d)] = inv[a.id]); }); }
   const ls = lessonsOf(s.id).filter(l => l.status || hasNote(l)); ls.forEach(l => by[l.datum] = l);
-  ls.slice().reverse().forEach(l => { if (l.datum <= t && !bill[rgKey(s.id, l.datum)]) main.push({d: l.datum, min, chf: price, st: l.status || "", def: l.status !== "ausgefallen" && l.status !== "entschuldigt"}); });
-  if (isFrei(s)) lessonsOf(s.id).slice().reverse().forEach(l => { if (!by[l.datum] && l.datum <= t && !bill[rgKey(s.id, l.datum)]) more.push({d: l.datum, min, chf: price, st: "kein Eintrag", def: false}); });
+  ls.slice().reverse().forEach(l => { if (l.datum <= t && !bill[rgKey(s.id, l.datum)]) main.push({d: l.datum, ...mp(l.datum), st: l.status || "", def: l.status !== "ausgefallen" && l.status !== "entschuldigt"}); });
+  if (isFrei(s)) lessonsOf(s.id).slice().reverse().forEach(l => { if (!by[l.datum] && l.datum <= t && !bill[rgKey(s.id, l.datum)]) more.push({d: l.datum, ...mp(l.datum), st: "kein Eintrag", def: false}); });
   else if (s.tag){
     const now = new Date(), sy = (now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1) + "-08-01";
     const lastB = (db.invoices || []).filter(i => i.sid === s.id).flatMap(i => i.items.map(x => x.d)).sort().pop() || "";
     let start = ls.length ? ls[ls.length - 1].datum : sy; if (lastB >= start) start = iso(addDays(parse(lastB), 1));
-    for (let mon = monday(parse(start)); iso(mon) <= t; mon = addDays(mon, 7)){
-      const d = lessonDate(s, mon); if (d < start || d > t || by[d] || bill[rgKey(s.id, d)] || ferienAm(d, s)) continue;
-      more.push({d, min, chf: price, st: "kein Eintrag", def: false});
+    for (let mon = monday(parse(start)); iso(mon) <= t; mon = addDays(mon, 7)) for (const x of slots(s)){
+      const d = lessonDate(s, mon, x.tag); if (d < start || d > t || by[d] || bill[rgKey(s.id, d)] || ferienAm(d, s)) continue;
+      more.push({d, ...mp(d), st: "kein Eintrag", def: false});
     }
+    more.sort((a, b) => a.d.localeCompare(b.d));
   }
   return {main, more};
 }
@@ -2896,7 +2919,9 @@ function vWoche(){
   html += freiForm(mon, frei);
   if (!list.length){ app.innerHTML = html + (fer.length || !frei.length ? `<div class="card empty"><h2>${esc(fer[0]?.titel || "Ferien")}</h2><p class="muted">In dieser Woche finden keine Lektionen statt.</p><div class="row" style="justify-content:center">${addBtn}<button class="pri" data-a="wk" data-n="7">Zur nächsten Schulwoche</button></div></div>`
     : `<div class="card empty"><p class="muted">In dieser Woche ist noch keine Lektion eingetragen.</p><div class="row" style="justify-content:center">${addBtn.replace("ghost small ", "pri ")}</div></div>`); return; }
-  let i = list.findIndex(e => e.s.id === selSid && (!selD || e.d === selD)); if (i < 0) i = list.findIndex(e => e.s.id === selSid);
+  let i = list.findIndex(e => e.s.id === selSid && (!selD || e.d === selD));
+  if (i < 0 && selD) i = list.findIndex(e => e.s.id === selSid && !e.frei && wdOf(e.d) === wdOf(selD)); // andere Woche: gleicher Wochentermin
+  if (i < 0) i = list.findIndex(e => e.s.id === selSid);
   if (i < 0){
     const t = today(), now = new Date().toTimeString().slice(0,5);
     const isThisWeek = iso(monday(new Date())) === iso(mon), st = e => (getLesson(e.s.id, e.d)||{}).status;
@@ -2915,13 +2940,13 @@ function vWoche(){
       <span class="pk-s">${filled?'<span title="Notiz erfasst">✎</span>':""}<span class="dot" style="background:${dot};border:1px solid ${dot==="transparent"?"var(--bd2)":dot}"></span></span></button>`;
   });
   items += addBtn;
-  const {s, d} = list[i], l = getLesson(s.id, d) || {}, f = ferienAm(d, s), fr = isFrei(s);
+  const {s, d} = list[i], l = getLesson(s.id, d) || {}, f = ferienAm(d, s), fr = isFrei(s), sl = slotAm(s, d);
   const prev = lessonsOf(s.id).find(x => x.datum < d && (x.inhalt || x.aufgaben));
   const open = feat("lp") && !keKurz(s) ? lpGoals(sItems(s)).filter(it => (s.lp||{})[it.id] === 1) : [];
   const pS = list[i-1], nS = list[i+1];
   const editor = `<div class="card ed" data-sid="${s.id}" data-d="${d}">
     <div class="row"><div style="min-width:0"><a href="#s-${s.id}" class="ed-name">${esc(s.name)}</a>
-      <div class="small muted num">${[fr ? "" : s.tag ? TAGE[s.tag]+" "+fmt(d,1) : fmt(d,1), fr ? "" : esc(s.zeit || ""), s.dauer ? s.dauer+" Min." : "", esc(alterTxt(s) || ""), esc(sStufeL(s))].filter(Boolean).join(" · ")}</div>${s.typ==="Gruppe" ? gList(s) : ""}
+      <div class="small muted num">${[fr ? "" : sl.tag ? TAGE[sl.tag]+" "+fmt(d,1) : fmt(d,1), fr ? "" : esc(sl.zeit), sl.dauer ? sl.dauer+" Min." : "", esc(sl.ort), esc(alterTxt(s) || ""), esc(sStufeL(s))].filter(Boolean).join(" · ")}</div>${s.typ==="Gruppe" ? gList(s) : ""}
       ${fr ? `<div class="fr-z"><div><label for="fd-${s.id}">Datum</label><input id="fd-${s.id}" type="date" data-fd value="${l.id ? d : ""}"></div><div><label for="fz-${s.id}">Zeit</label><input id="fz-${s.id}" type="time" data-f="zeit" value="${esc(l.zeit || s.zeit || "")}"></div>${l.id ? `<button class="ghost del small" data-a="freiDel">Termin löschen</button>` : ""}</div>
       ${l.id ? "" : `<div class="tiny" style="margin-top:4px">Wähle das Datum der Lektion. Ohne Datum gilt ${fmt(d, 1)}.</div>`}` : ""}</div>
       <span class="sp"></span>
@@ -2975,8 +3000,8 @@ function vSus(){
   list.forEach(s => {
     const p = progress(s), a = attendance(s.id), ne = nextEvent(s.id), last = lessonsOf(s.id).find(l => l.aufgaben);
     html += `<a href="#s-${s.id}" class="card ${susSel && susSel.has(s.id) ? "sel" : ""}" ${susSel ? `data-a="susTog" data-v="${s.id}" aria-pressed="${susSel.has(s.id)}"` : ""} style="text-decoration:none;color:inherit;display:block">
-      <div class="row">${susSel ? `<span class="tick">${susSel.has(s.id) ? "✓" : ""}</span>` : ""}<b>${esc(s.name)}</b><span class="sp"></span><span class="tiny num">${isFrei(s) ? "unregelm." : s.tag?TAGE[s.tag]:""} ${esc(s.zeit)}${s.dauer?" · "+s.dauer+"'":""}</span></div>
-      <div class="small muted">${alterTxt(s)?esc(alterTxt(s))+" · ":""}${esc(sStufeL(s))} · ${esc(s.schule)}${s.typ==="Gruppe"?" · Gruppe":""}</div>
+      <div class="row">${susSel ? `<span class="tick">${susSel.has(s.id) ? "✓" : ""}</span>` : ""}<b>${esc(s.name)}</b><span class="sp"></span><span class="tiny num">${esc([slotTxt(s), slotMin(s)].filter(Boolean).join(" · "))}</span></div>
+      <div class="small muted">${alterTxt(s)?esc(alterTxt(s))+" · ":""}${esc(sStufeL(s))} · ${esc([s.schule, ortTxt(s)].filter(Boolean).join(" · "))}${s.typ==="Gruppe"?" · Gruppe":""}</div>
       ${sAP(s) ? `<div class="tiny">${esc((s.instrumente||[]).join(", "))}</div>` : ""}
       ${s.typ==="Gruppe" ? gList(s) : ""}
       ${feat("lp") && !keKurz(s) ? `<div class="bar" style="margin:8px 0 3px"><i style="width:${p.pct}%"></i></div>` : ""}
@@ -3004,16 +3029,23 @@ function vDetail(id){
   let html = `<div class="row" style="margin-bottom:10px"><a href="#sus" class="muted">‹ Alle SuS</a><span class="sp"></span>
     <a class="btn" href="#bericht-${s.id}">Bericht für Eltern</a></div>
   <h2>${esc(s.name)}${alter(s)!==null?` <span class="muted num" style="font-weight:400;font-size:16px;font-family:var(--body)">${alter(s)} Jahre</span>`:""}</h2>
-  <div class="card"><div class="f">
+  <div class="card"><div class="f f2">
     <div><label for="sf-name">Name</label><input id="sf-name" data-sf="name" value="${esc(s.name)}"></div>
     <div><label for="sf-schule">Schule</label><select id="sf-schule" data-sf="schule">${schulOpts(s.schule)}</select></div>
     <div><label for="sf-verr">Verrechnung</label><select id="sf-verr" data-sf="verr" data-rr><option value="schule" ${isPriv(s) ? "" : "selected"}>Über die Schule</option><option value="privat" ${isPriv(s) ? "selected" : ""}>Privat</option></select></div>
     ${isPriv(s) ? `<div><label for="sf-abr">Abrechnung</label><select id="sf-abr" data-sf="abr" data-rr><option value="" ${isAbo(s) ? "" : "selected"}>Pro Lektion</option><option value="abo" ${isAbo(s) ? "selected" : ""}>Mit Abo</option></select></div>` : ""}
     <div><label for="sf-typ">Einzel/Gruppe</label><select id="sf-typ" data-sf="typ" data-rr>${["Einzel","Gruppe"].map(k=>`<option ${s.typ===k?"selected":""}>${k}</option>`).join("")}</select></div>
-    <div><label for="sf-rhythmus">Rhythmus</label><select id="sf-rhythmus" data-sf="rhythmus" data-rr><option value="" ${isFrei(s) ? "" : "selected"}>Jede Woche</option><option value="frei" ${isFrei(s) ? "selected" : ""}>Unregelmässig</option></select></div>
-    ${isFrei(s) ? "" : `<div><label for="sf-tag">Wochentag</label><select id="sf-tag" data-sf="tag" data-num>${TAGE.map((t,i)=>`<option value="${i}" ${s.tag==i?"selected":""}>${t||"–"}</option>`).join("")}</select></div>`}
+    <div><label for="sf-rhythmus">Rhythmus</label><select id="sf-rhythmus" data-sf="rhythmus" data-rr><option value="" ${isFrei(s) || isZwei(s) ? "" : "selected"}>Jede Woche</option><option value="zwei" ${isZwei(s) ? "selected" : ""}>Zweimal pro Woche</option><option value="frei" ${isFrei(s) ? "selected" : ""}>Unregelmässig</option></select></div>
+    ${isFrei(s) ? "" : `<div><label for="sf-tag">Wochentag</label><select id="sf-tag" data-sf="tag" data-num ${isZwei(s) ? "data-rr" : ""}>${TAGE.map((t,i)=>`<option value="${i}" ${s.tag==i?"selected":""} ${isZwei(s) && i && i === s.tag2 ? "disabled" : ""}>${t||"–"}</option>`).join("")}</select></div>`}
     <div><label for="sf-zeit">${isFrei(s) ? "Übliche Zeit" : "Zeit"}</label><input id="sf-zeit" type="time" data-sf="zeit" value="${esc(s.zeit)}"></div>
     <div><label for="sf-dauer">Dauer (Min.)</label><input id="sf-dauer" type="number" data-sf="dauer" data-num value="${esc(s.dauer)}"></div>
+    <div><label for="sf-ort">Unterrichtsort</label><input id="sf-ort" data-sf="ort" list="orteL" value="${esc(s.ort)}" placeholder="Schulhaus, Zimmer"><datalist id="orteL">${orte().map(o => `<option value="${esc(o)}">`).join("")}</datalist></div>
+    ${isZwei(s) ? `<div class="sf-2"><b class="small">Zweiter Termin</b><div class="f f2">
+      <div><label for="sf-tag2">Wochentag</label><select id="sf-tag2" data-sf="tag2" data-num data-rr>${TAGE.map((t,i)=>`<option value="${i}" ${(s.tag2||0)===i?"selected":""} ${i && i === s.tag ? "disabled" : ""}>${t||"–"}</option>`).join("")}</select></div>
+      <div><label for="sf-zeit2">Zeit</label><input id="sf-zeit2" type="time" data-sf="zeit2" value="${esc(s.zeit2)}"></div>
+      <div><label for="sf-dauer2">Dauer (Min.)</label><input id="sf-dauer2" type="number" data-sf="dauer2" data-num value="${esc(s.dauer2 || "")}" placeholder="${esc(s.dauer || 30)}"></div>
+      <div><label for="sf-ort2">Unterrichtsort</label><input id="sf-ort2" data-sf="ort2" list="orteL" value="${esc(s.ort2)}" placeholder="${esc(s.ort || "Schulhaus, Zimmer")}"></div></div>
+      <div class="tiny" style="margin-top:6px">${!s.tag ? "Trag zuerst oben den Wochentag des ersten Termins ein." : s.tag2 === s.tag ? "Beide Termine liegen am gleichen Tag. Wähle einen anderen Wochentag." : "Dauer und Ort leer lassen, wenn sie gleich sind wie beim ersten Termin."}</div></div>` : ""}
     ${msInstrs().length > 1 || !sAP(s) ? `<div><label for="sf-msInstr">Instrument</label><select id="sf-msInstr" data-sf="msInstr" data-rr>${[...new Set([...msInstrs(), sInstr(s)].filter(Boolean))].map(k=>`<option ${sInstr(s)===k?"selected":""}>${esc(k)}</option>`).join("")}</select></div>` : ""}
     ${!sAP(s) ? `<div><label for="sf-msStufe">Stufe</label><select id="sf-msStufe" data-sf="msStufe" data-rr>${MS_ST.map(k=>`<option value="${k}" ${sStufe(s)===k?"selected":""}>${k} · ${MS_NIV[k]}</option>`).join("")}</select></div>`
     : `<div><label for="sf-stufe">Förderstufe</label><select id="sf-stufe" data-sf="stufe" data-rr>${STUFEN.map(k=>`<option ${s.stufe===k?"selected":""}>${k}</option>`).join("")}</select></div>`}
