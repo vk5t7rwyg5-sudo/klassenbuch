@@ -367,7 +367,7 @@ function bdays(from, to){
     }
   };
   for (const s of db.students){
-    if (s.aktiv === false) continue;
+    if (s.aktiv === false || (s.ab && s.ab > to) || (s.ende && s.ende < from)) continue;
     if (s.typ === "Gruppe") gMembers(s).forEach(x => add(x.name, x.geburt, s.id)); else add(s.name, (s.stammblatt || {}).geburt, s.id);
   }
   return out.sort((a, b) => a.datum.localeCompare(b.datum) || a.name.localeCompare(b.name));
@@ -979,7 +979,7 @@ function vDatenApp(){
     return;
   }
   app.innerHTML = `<h2>Einstellungen</h2>${rkCard()}<div class="grid set-g">${groups.map(([k, t, ic, sum, warn]) => `<a class="card set-t" href="#daten-${k}"><span class="set-i">${svg(ic)}</span><span class="set-x"><b>${t}</b><span class="small">${esc(sum)}</span>${warn ? `<span class="badge b-wa">${esc(warn)}</span>` : ""}</span><span class="set-c" aria-hidden="true">›</span></a>`).join("")}</div>
-  <p class="tiny" style="margin-top:20px">Klassenbuch · App-Version 2026.12.17-1336 · <a href="index.html#start">Startseite</a> · <a href="anleitung.html">Anleitung</a> · <a href="rechtliches.html" target="_blank" rel="noopener">Datenschutz und Nutzungsbedingungen</a></p>`;
+  <p class="tiny" style="margin-top:20px">Klassenbuch · App-Version 2026.12.17-2121 · <a href="index.html#start">Startseite</a> · <a href="anleitung.html">Anleitung</a> · <a href="rechtliches.html" target="_blank" rel="noopener">Datenschutz und Nutzungsbedingungen</a></p>`;
 }
 function acErr(e){
   const c = e && e.code;
@@ -1086,7 +1086,8 @@ async function plDec(k, s){ const u = unb64(s); return JSON.parse(td.decode(awai
 /* Geplante Gruppenwechsel (x.mv, siehe gmMove): Die Planung gilt fürs nächste Semester, also mit der künftigen Zusammensetzung */
 const plMembers = s => [...gMembers(s).filter(x => x.name && !x.mv),
   ...db.students.flatMap(g => g.typ === "Gruppe" && g !== s ? gMembers(g).filter(x => x.name && x.mv && x.mv.to === "g:" + s.id) : [])];
-const plGone = s => s.typ === "Gruppe" && gMembers(s).some(x => x.mv) && !plMembers(s).length;
+const plAus = s => !!(s.ende && s.ende < semStart()); // Austritt vor dem nächsten Semester
+const plGone = s => plAus(s) || s.typ === "Gruppe" && gMembers(s).some(x => x.mv) && !plMembers(s).length;
 const plPick = () => sorted().filter(s => !plGone(s));
 function plPeople(s){
   if (plGone(s)) return [];
@@ -1280,7 +1281,7 @@ function vPlanung(){
     <div style="margin-top:10px"><label for="pl-hi">Hinweis an die Familien (freiwillig)</label><textarea id="pl-hi" data-plf="hinweis">${esc(r.hinweis)}</textarea></div>
     <h3>Deine Unterrichtszeiten</h3><div class="pl-l">${r.fenster.map((w, i) => `<div class="pl-w"><select aria-label="Tag" data-plw="${i}:tag" data-num>${TAGE.map((t, n) => n ? `<option value="${n}" ${w.tag === n ? "selected" : ""}>${t}</option>` : "").join("")}</select><input type="time" aria-label="Von" data-plw="${i}:von" value="${esc(w.von)}"><input type="time" aria-label="Bis" data-plw="${i}:bis" value="${esc(w.bis)}"><select aria-label="Schule" data-plw="${i}:schule">${schOpts(w.schule)}</select><button class="ghost del small" data-pl="winDel" data-v="${i}" aria-label="Zeit entfernen">✕</button></div>`).join("")}</div>
     <button class="small" style="margin-top:8px" data-pl="winAdd">Zeit hinzufügen</button>`;
-  const picks = `<div class="row" style="margin-bottom:8px"><button class="small" data-pl="all">Alle</button><button class="small" data-pl="none">Keine</button></div><div class="row">${sorted().map(s => `<button class="chip ${r.sids.includes(s.id) ? "on" : ""}" data-pl="tog" data-v="${s.id}">${esc(s.name)} <span class="num tiny">${s.dauer || 30}′</span>${slots(s)[1] ? ` <span class="tiny">1. Termin</span>` : ""}${s.ab && s.ab > today() ? ` <span class="tiny">neu ab ${fmt(s.ab, 1)}</span>` : plGone(s) ? ` <span class="tiny">aufgelöst</span>` : ""}</button>`).join("")}</div>${plZwei(r).length ? `<p class="tiny" style="margin-bottom:0">Geplant wird nur der erste Termin. Diese zweiten Termine bleiben und gelten als belegt: ${esc(plZwei(r).map(s => { const x = slots(s)[1]; return s.name + " " + TAGE[x.tag] + " " + x.zeit; }).join(", "))}.</p>` : ""}`;
+  const picks = `<div class="row" style="margin-bottom:8px"><button class="small" data-pl="all">Alle</button><button class="small" data-pl="none">Keine</button></div><div class="row">${sorted().map(s => `<button class="chip ${r.sids.includes(s.id) ? "on" : ""}" data-pl="tog" data-v="${s.id}">${esc(s.name)} <span class="num tiny">${s.dauer || 30}′</span>${slots(s)[1] ? ` <span class="tiny">1. Termin</span>` : ""}${s.ab && s.ab > today() ? ` <span class="tiny">neu ab ${fmt(s.ab, 1)}</span>` : plGone(s) ? ` <span class="tiny">${plAus(s) ? "Austritt" : "aufgelöst"}</span>` : ""}</button>`).join("")}</div>${plZwei(r).length ? `<p class="tiny" style="margin-bottom:0">Geplant wird nur der erste Termin. Diese zweiten Termine bleiben und gelten als belegt: ${esc(plZwei(r).map(s => { const x = slots(s)[1]; return s.name + " " + TAGE[x.tag] + " " + x.zeit; }).join(", "))}.</p>` : ""}`;
   const stat = e => e.links.map(l => { const a = ans[l.k], name = e.links.length > 1 ? esc(l.label) : "", mail = e.links.length > 1 ? (plPeople(e.s).find(p => p.m === l.m) || {}).mail : e.s.mail;
     const body = `Hallo\n\nBitte trage bis ${fmt(r.frist, 1)} ein, wann ${l.label} im ${r.titel} Zeit für den Unterricht hat:\n${plUrl(l.k)}\n\nDer Link ist persönlich. Bitte nicht weiterleiten.\n\nLiebe Grüsse\n${r.lp}`;
     return `<div class="row small"><span class="badge ${a ? (a.u ? "b-wa" : "b-ok") : "b-gr"}">${a ? (a.u ? "Plan offen" : "✓ eingetragen") : "fehlt"}</span>${name ? `<span>${name}</span>` : ""}<span class="sp"></span><button class="ghost small" data-pl="copy" data-v="${esc(l.k)}">Link kopieren</button>${mail ? `<a class="btn ghost small" style="border-color:transparent" href="mailto:${esc(mail)}?subject=${encodeURIComponent(r.titel + ": Unterrichtszeiten")}&body=${encodeURIComponent(body)}">E-Mail</a>` : ""}</div>`; }).join("");
@@ -1385,13 +1386,14 @@ function calIcs(){
     if (isFrei(s)) continue; if (!s.tag) continue;
     slots(s).forEach((x, n) => {
     const z = calT(x.zeit); let d0 = parse(s.ab && s.ab > from ? s.ab : from); while (((d0.getDay() + 6) % 7) + 1 !== x.tag) d0 = addDays(d0, 1);
-    const ex = []; for (let d = d0; iso(d) <= to; d = addDays(d, 7)){ const ds = iso(d), l = db.lessons.find(x => x.sid === s.id && x.datum === ds); if (ferienAm(ds, s) || (l && l.status === "ausgefallen")) ex.push(ds); }
+    const bis = s.ende && s.ende < to ? s.ende : to; if (iso(d0) > bis) return;
+    const ex = []; for (let d = d0; iso(d) <= bis; d = addDays(d, 7)){ const ds = iso(d), l = db.lessons.find(x => x.sid === s.id && x.datum === ds); if (ferienAm(ds, s) || (l && l.status === "ausgefallen")) ex.push(ds); }
     const a = ["UID:kb-" + s.id + (n ? "-2" : "") + "@klassen-buch.ch", "SUMMARY:" + calEsc(sum(s))];
     if (z){
-      a.push(`DTSTART;${Z}:${calD(iso(d0))}T${z}00`, `DTEND;${Z}:${calD(iso(d0))}T${calAdd(x.zeit, x.dauer)}00`, "RRULE:FREQ=WEEKLY;UNTIL=" + calD(to) + "T215959Z");
+      a.push(`DTSTART;${Z}:${calD(iso(d0))}T${z}00`, `DTEND;${Z}:${calD(iso(d0))}T${calAdd(x.zeit, x.dauer)}00`, "RRULE:FREQ=WEEKLY;UNTIL=" + calD(bis) + "T215959Z");
       if (ex.length) a.push(`EXDATE;${Z}:` + ex.map(d => calD(d) + "T" + z + "00").join(","));
     } else {
-      a.push("DTSTART;VALUE=DATE:" + calD(iso(d0)), "DTEND;VALUE=DATE:" + calD(iso(addDays(d0, 1))), "RRULE:FREQ=WEEKLY;UNTIL=" + calD(to));
+      a.push("DTSTART;VALUE=DATE:" + calD(iso(d0)), "DTEND;VALUE=DATE:" + calD(iso(addDays(d0, 1))), "RRULE:FREQ=WEEKLY;UNTIL=" + calD(bis));
       if (ex.length) a.push("EXDATE;VALUE=DATE:" + ex.map(calD).join(","));
     }
     if (loc(s, x.ort)) a.push("LOCATION:" + calEsc(loc(s, x.ort)));
@@ -1954,17 +1956,21 @@ const wdOf = d => (parse(d).getDay() + 6) % 7 + 1, TG = w => TAGE[w] || "So";
 const freiDate = {};
 const hnHas = l => !!(l && l.hn && (l.hn.s || []).length);
 const hasNote = l => !!(l.inhalt || l.aufgaben || l.warmup || l.notiz || hnHas(l));
-function weekList(mon){
+/* Eintritt s.ab und Austritt s.ende (letzter Tag): ausserhalb davon keine Lektionen.
+   mutShow (pro Gerät, «kb-mut»): künftige SuS trotzdem in der Woche zeigen, Einträge mit neuAb */
+const inZeit = (s, d) => (!s.ab || d >= s.ab) && (!s.ende || d <= s.ende);
+let mutShow = false; try { mutShow = localStorage.getItem("kb-mut") === "1"; } catch(e) {}
+function weekList(mon, mut = mutShow){
   const a = iso(mon), b = iso(addDays(mon, 6)), t = today(), out = [];
   for (const s of sorted()){
-    if (s.ab && s.ab > b) continue;
+    const kommt = !!(s.ab && s.ab > b); if (kommt && !mut) continue;
     if (isFrei(s)){
       const ls = db.lessons.filter(l => l.sid === s.id && l.datum >= a && l.datum <= b);
-      ls.forEach(l => out.push({s, d: l.datum, z: l.zeit || s.zeit || "", w: wdOf(l.datum), frei: true}));
+      ls.forEach(l => out.push({s, d: l.datum, z: l.zeit || s.zeit || "", w: wdOf(l.datum), frei: true, neuAb: kommt}));
       // Ohne Lektion in dieser Woche: trotzdem anzeigen; die Lektion entsteht beim ersten Eintrag
-      if (!ls.length){ const fd = freiDate[s.id]; out.push({s, d: fd && fd >= a && fd <= b ? fd : t >= a && t <= b ? t : a, z: s.zeit || "", w: 8, frei: true, neu: true}); }
+      if (!ls.length && !(s.ende && s.ende < a)){ const fd = freiDate[s.id]; out.push({s, d: fd && fd >= a && fd <= b ? fd : t >= a && t <= b ? t : a, z: s.zeit || "", w: 8, frei: true, neu: true, neuAb: kommt}); }
     }
-    else for (const x of slots(s)){ const d = lessonDate(s, mon, x.tag); if (s.ab && d < s.ab) continue; if (!ferienAm(d, s)) out.push({s, d, z: x.zeit, w: x.tag}); }
+    else for (const x of slots(s)){ const d = lessonDate(s, mon, x.tag); const vor = !!(s.ab && d < s.ab); if ((vor && !mut) || (s.ende && d > s.ende) || gLeer(s, d)) continue; if (!ferienAm(d, s)) out.push({s, d, z: x.zeit, w: x.tag, neuAb: vor}); }
   }
   return out.sort((x, y) => (x.w || 9) - (y.w || 9) || (x.z || "99").localeCompare(y.z || "99") || x.s.name.localeCompare(y.s.name));
 }
@@ -2309,13 +2315,18 @@ function gruppeCard(s){
    Neue Gruppe / Einzelperson entstehen sofort mit s.ab (weekList zeigt sie erst ab diesem Datum). */
 function semStart(){ const t = today(), y = +t.slice(0, 4), mo = d => { while (d.getDay() !== 1) d = addDays(d, 1); return iso(d); };
   return [mo(new Date(y, 1, 1)), mo(new Date(y, 7, 10)), mo(new Date(y + 1, 1, 1))].find(d => d > t); }
+// Zusammensetzung an einem Tag, geplante Wechsel eingerechnet
+const gAt = (s, d) => [...gMembers(s).filter(x => !(x.mv && x.mv.ab <= d)),
+  ...db.students.flatMap(g => g.typ === "Gruppe" && g !== s ? gMembers(g).filter(x => x.mv && x.mv.to === "g:" + s.id && x.mv.ab <= d) : [])];
+const gLeer = (s, d) => s.typ === "Gruppe" && gMembers(s).some(x => x.mv) && !gAt(s, d).length;
 const gmSync = g => { g.mitglieder = gMembers(g).map(y => y.name).filter(Boolean).join(", "); };
 function gmDue(){
   const t = today(); let ch = 0;
   for (const s of db.students.slice()) if (s.typ === "Gruppe" && Array.isArray(s.members)) for (let i = s.members.length - 1; i >= 0; i--){
     const x = s.members[i], mv = x.mv; if (!mv || !mv.ab || mv.ab > t) continue;
     delete x.mv; s.members.splice(i, 1); gmSync(s); ch = 1;
-    const g = mv.to && mv.to.startsWith("g:") ? S(mv.to.slice(2)) : null; if (g){ const gm = gMembers(g); gm.push(x); g.members = gm; gmSync(g); }
+    if (!s.members.length && !s.ende) s.ende = iso(addDays(parse(mv.ab), -1)); // Gruppe aufgelöst
+    const g = mv.to && mv.to.startsWith("g:") ? S(mv.to.slice(2)) : null; if (g){ const gm = gMembers(g); gm.push(x); g.members = gm; gmSync(g); if (g.ende && g.ende < mv.ab) delete g.ende; }
   }
   if (ch) save();
 }
@@ -2367,8 +2378,8 @@ function gmPlan(s){
   const ein = db.students.flatMap(g => g.typ === "Gruppe" && g !== s ? gMembers(g).filter(x => x.mv && x.mv.to === "g:" + s.id).map(x => `<div class="small">${esc(x.name || "Kind")} <span class="muted">aus «${esc(g.name)}» ab ${fmt(x.mv.ab, 1)}</span></div>`) : []).join("");
   return (out ? `<div style="margin-top:12px"><b class="small">Geplante Wechsel</b>${out}</div>` : "") + (ein ? `<div style="margin-top:12px"><b class="small">Kommt dazu</b>${ein}</div>` : "");
 }
-function gList(s){
-  const m = gMembers(s); if (!m.length) return "";
+function gList(s, d){
+  const m = d ? gAt(s, d) : gMembers(s); if (!m.length) return "";
   return `<div class="gl small">${m.map(x => `<div><b>${esc(x.name)}</b>${x.eltern || x.tel ? `<span class="muted">${esc([x.eltern, (x.tel || "").split(",")[0]].filter(Boolean).join(" · "))}</span>` : ""}</div>`).join("")}</div>`;
 }
 function gHasOwn(s){ const m = gMembers(s); return m.some(x => x.tel || x.mail || x.adresse || x.eltern); }
@@ -2446,13 +2457,13 @@ function stvInit(){
 function stvLessons(){
   const out = []; if (!stv.von || !stv.bis || stv.bis < stv.von) return out;
   for (let mon = monday(parse(stv.von)); iso(mon) <= stv.bis; mon = addDays(mon, 7))
-    for (const s of sorted()){ if (!s.tag || isFrei(s)) continue; for (const x of slots(s)){ const d = lessonDate(s, mon, x.tag); if (d < stv.von || d > stv.bis || ferienAm(d, s)) continue; out.push({s, d}); } }
+    for (const s of sorted()){ if (!s.tag || isFrei(s)) continue; for (const x of slots(s)){ const d = lessonDate(s, mon, x.tag); if (d < stv.von || d > stv.bis || !inZeit(s, d) || gLeer(s, d) || ferienAm(d, s)) continue; out.push({s, d}); } }
   db.lessons.forEach(l => { const s = S(l.sid); if (s && s.aktiv !== false && isFrei(s) && l.datum >= stv.von && l.datum <= stv.bis) out.push({s, d: l.datum}); });
   return out.sort((a, b) => a.d.localeCompare(b.d) || (slotAm(a.s, a.d).zeit || "99").localeCompare(slotAm(b.s, b.d).zeit || "99"));
 }
 const stvSel = all => all.filter(x => !stv.offTage.has(x.d) && !stv.offKids.has(x.s.id));
 function stvRow({s, d}){
-  const grp = s.typ === "Gruppe", m = grp ? gMembers(s) : [];
+  const grp = s.typ === "Gruppe", m = grp ? gAt(s, d) : [];
   const per = f => { if (!grp) return f(s); const r = m.map(x => { const v = f(x); return v ? (x.name ? x.name.split(" ")[0] + ": " : "") + v : ""; }).filter(Boolean).join("\n"); return r || f(s); };
   const last = lessonsOf(s.id).find(l => l.datum < d && (l.inhalt || l.aufgaben || l.warmup));
   const sl = slotAm(s, d), zt = (isFrei(s) && (getLesson(s.id, d) || {}).zeit) || sl.zeit;
@@ -2660,7 +2671,7 @@ function rgItems(s){
     const lastB = (db.invoices || []).filter(i => i.sid === s.id).flatMap(i => i.items.map(x => x.d)).sort().pop() || "";
     let start = ls.length ? ls[ls.length - 1].datum : sy; if (lastB >= start) start = iso(addDays(parse(lastB), 1));
     for (let mon = monday(parse(start)); iso(mon) <= t; mon = addDays(mon, 7)) for (const x of slots(s)){
-      const d = lessonDate(s, mon, x.tag); if (d < start || d > t || by[d] || bill[rgKey(s.id, d)] || ferienAm(d, s)) continue;
+      const d = lessonDate(s, mon, x.tag); if (d < start || d > t || by[d] || bill[rgKey(s.id, d)] || !inZeit(s, d) || ferienAm(d, s)) continue;
       more.push({d, ...mp(d), st: "kein Eintrag", def: false});
     }
     more.sort((a, b) => a.d.localeCompare(b.d));
@@ -2911,6 +2922,12 @@ function hwCard(){
     <label style="margin-top:10px">Vorschau</label><div class="hw-pv small" id="hwPv">${esc(hwPreview())}</div>
     <div class="row" style="margin-top:10px"><span class="sp"></span><button class="ghost small" data-a="hwReset" ${db.hwText ? "" : "disabled"}>Standardtext</button></div></div>`;
 }
+const mutBtn = mon => mutBtnH(new Map(weekList(mon, true).filter(e => e.neuAb).map(e => [e.s.id, e.s.ab])));
+function mutBtnH(k){
+  if (!k.size) return "";
+  const abs = [...new Set(k.values())].sort();
+  return `<button class="ghost small" data-a="mutTog" aria-pressed="${mutShow}">${k.size} ${k.size === 1 ? "Eintritt" : "Eintritte"} ab ${fmt(abs[0])}${abs.length > 1 ? " oder später" : ""} ${mutShow ? "ausblenden" : "einblenden"}</button>`;
+}
 function vWoche(){
   const mon = weekStart, sun = addDays(mon, 6);
   const evs = db.events.filter(e => e.typ !== "Ferien" && (e.bis||e.datum) >= iso(mon) && e.datum <= iso(sun));
@@ -2921,7 +2938,7 @@ function vWoche(){
     <button data-a="wk" data-n="7" aria-label="Nächste Woche">›</button>${feat("stv") ? `<a class="btn ghost" href="#stv" data-a="stvGo">Stellvertretung</a>` : ""}
     ${fer.map(e => `<span class="badge b-gr">${esc(e.titel)}</span>`).join("")}
     ${evs.map(e => `<span class="badge ${EVTYP[e.typ]}">${esc(e.typ)} ${fmt(e.datum)}: ${esc(e.titel)}</span>`).join("")}
-    ${bdays(iso(mon), iso(sun)).map(b => `<span class="badge b-da">Geburtstag ${fmt(b.datum)}: ${esc(b.name)} (${b.alter})</span>`).join("")}</div>`;
+    ${bdays(iso(mon), iso(sun)).map(b => `<span class="badge b-da">Geburtstag ${fmt(b.datum)}: ${esc(b.name)} (${b.alter})</span>`).join("")}${mutBtn(mon)}</div>`;
   html += zeitstrahl(mon) + gnCard();
   if (!db.students.length){ app.innerHTML = html + planPrompt() + emptyState(); return; }
   const list = weekList(mon), frei = sorted().filter(isFrei), addBtn = frei.length ? `<button class="ghost small pk-add" data-a="freiAdd">+ Lektion</button>` : "";
@@ -2934,18 +2951,18 @@ function vWoche(){
   if (i < 0){
     const t = today(), now = new Date().toTimeString().slice(0,5);
     const isThisWeek = iso(monday(new Date())) === iso(mon), st = e => (getLesson(e.s.id, e.d)||{}).status;
-    const e0 = (isThisWeek && (list.find(e => e.d === t && (e.z||"") >= now.slice(0,2)+":00" && !st(e)) || list.find(e => e.d >= t && !st(e)))) || list[0];
+    const da = list.filter(e => !e.neuAb), e0 = (isThisWeek && (da.find(e => e.d === t && (e.z||"") >= now.slice(0,2)+":00" && !st(e)) || da.find(e => e.d >= t && !st(e)))) || da[0] || list[0];
     i = list.indexOf(e0);
   }
   selSid = list[i].s.id; selD = list[i].d;
   let lastTag = -1, items = "";
-  list.forEach(({s, d, z, w}) => {
+  list.forEach(({s, d, z, w, neuAb}) => {
     const l = getLesson(s.id, d) || {}, f = ferienAm(d, s);
     if (w !== lastTag){ items += `<div class="pk-day">${w === 8 ? "Ohne festen Tag" : w ? TG(w) + " " + fmt(d) : "Ohne Tag"}</div>`; lastTag = w; }
     const filled = hasNote(l);
     const dot = l.status === "anwesend" ? "var(--ok)" : l.status === "entschuldigt" ? "var(--wa)" : l.status === "unentschuldigt" ? "var(--da)" : l.status === "ausgefallen" || f ? "var(--tx3)" : "transparent";
     items += `<button class="pk ${s.id===selSid && d===selD?"on":""}" data-a="pick" data-v="${s.id}" data-d="${d}">
-      <span class="tiny num">${esc(z||"–")}</span><span class="pk-n">${esc(s.name)}</span>
+      <span class="tiny num">${esc(z||"–")}</span><span class="pk-n">${esc(s.name)}${neuAb ? ` <span class="tiny">ab ${fmt(s.ab)}</span>` : ""}</span>
       <span class="pk-s">${filled?'<span title="Notiz erfasst">✎</span>':""}<span class="dot" style="background:${dot};border:1px solid ${dot==="transparent"?"var(--bd2)":dot}"></span></span></button>`;
   });
   items += addBtn;
@@ -2955,7 +2972,7 @@ function vWoche(){
   const pS = list[i-1], nS = list[i+1];
   const editor = `<div class="card ed" data-sid="${s.id}" data-d="${d}">
     <div class="row"><div style="min-width:0"><a href="#s-${s.id}" class="ed-name">${esc(s.name)}</a>
-      <div class="small muted num">${[fr ? "" : sl.tag ? TAGE[sl.tag]+" "+fmt(d,1) : fmt(d,1), fr ? "" : esc(sl.zeit), sl.dauer ? sl.dauer+" Min." : "", esc(sl.ort), esc(alterTxt(s) || ""), esc(sStufeL(s))].filter(Boolean).join(" · ")}</div>${s.typ==="Gruppe" ? gList(s) : ""}
+      <div class="small muted num">${[fr ? "" : sl.tag ? TAGE[sl.tag]+" "+fmt(d,1) : fmt(d,1), fr ? "" : esc(sl.zeit), sl.dauer ? sl.dauer+" Min." : "", esc(sl.ort), esc(alterTxt(s) || ""), esc(sStufeL(s))].filter(Boolean).join(" · ")}</div>${s.typ==="Gruppe" ? gList(s, d) : ""}
       ${fr ? `<div class="fr-z"><div><label for="fd-${s.id}">Datum</label><input id="fd-${s.id}" type="date" data-fd value="${l.id ? d : ""}"></div><div><label for="fz-${s.id}">Zeit</label><input id="fz-${s.id}" type="time" data-f="zeit" value="${esc(l.zeit || s.zeit || "")}"></div>${l.id ? `<button class="ghost del small" data-a="freiDel">Termin löschen</button>` : ""}</div>
       ${l.id ? "" : `<div class="tiny" style="margin-top:4px">Wähle das Datum der Lektion. Ohne Datum gilt ${fmt(d, 1)}.</div>`}` : ""}</div>
       <span class="sp"></span>
@@ -2998,11 +3015,14 @@ function delStudent(sid){
 }
 window.addEventListener("hashchange", () => { susSel = null; lpEdit = false; });
 function vSus(){
-  const list = sorted().filter(s => (filt.schule==="Alle" || s.schule===filt.schule) && s.name.toLowerCase().includes(filt.q.toLowerCase()));
-  const inactive = db.students.filter(s => s.aktiv === false);
+  // Künftige Eintritte nur mit Schalter (mutShow) oder bei der Suche; nach dem letzten Tag unter «Ehemalige»
+  const t0 = today(), weg = s => !!(s.ende && s.ende < t0), kommt = s => !!(s.ab && s.ab > t0);
+  const alle = sorted().filter(s => !weg(s) && (filt.schule==="Alle" || s.schule===filt.schule) && s.name.toLowerCase().includes(filt.q.toLowerCase()));
+  const list = alle.filter(s => mutShow || filt.q || !kommt(s));
+  const inactive = db.students.filter(s => s.aktiv === false || weg(s));
   let html = backupBanner() + `<div class="row" style="margin-bottom:12px"><h2 style="margin:0">Alle SuS <span class="muted num" style="font-weight:400">(${list.length})</span></h2><span class="sp"></span>
     ${schulen().length > 1 ? `<div class="seg">${["Alle", ...schulen()].map(k => `<button class="${filt.schule===k?"on":""}" data-a="fs" data-v="${esc(k)}">${esc(k)}</button>`).join("")}</div>` : ""}
-    <input id="q" placeholder="Suchen" value="${esc(filt.q)}" style="width:140px" aria-label="SuS suchen"><button class="pri" data-a="newS">Neu</button>${db.students.length ? `<button class="${susSel ? "on" : "ghost"}" data-a="susMode">${susSel ? "Fertig" : "Auswählen"}</button>` : ""}</div>
+    <input id="q" placeholder="Suchen" value="${esc(filt.q)}" style="width:140px" aria-label="SuS suchen">${filt.q ? "" : mutBtnH(new Map(alle.filter(kommt).map(s => [s.id, s.ab])))}<button class="pri" data-a="newS">Neu</button>${db.students.length ? `<button class="${susSel ? "on" : "ghost"}" data-a="susMode">${susSel ? "Fertig" : "Auswählen"}</button>` : ""}</div>
     ${susSel ? `<div class="row sus-bar"><b class="small num">${susSel.size} ausgewählt</b><button class="ghost small" data-a="susAll" data-v="${list.map(s => s.id).join(",")}">Alle</button><button class="ghost small" data-a="susNone">Keine</button><span class="sp"></span><button class="del" data-a="susDel" ${susSel.size ? "" : "disabled"}>Löschen</button></div>` : ""}`;
   if (!db.students.length){ app.innerHTML = html + planPrompt() + emptyState(); return; }
   html += `<div class="grid">`;
@@ -3012,6 +3032,7 @@ function vSus(){
       <div class="row">${susSel ? `<span class="tick">${susSel.has(s.id) ? "✓" : ""}</span>` : ""}<b>${esc(s.name)}</b><span class="sp"></span><span class="tiny num">${esc([slotTxt(s), slotMin(s)].filter(Boolean).join(" · "))}</span></div>
       <div class="small muted">${alterTxt(s)?esc(alterTxt(s))+" · ":""}${esc(sStufeL(s))} · ${esc([s.schule, ortTxt(s)].filter(Boolean).join(" · "))}${s.typ==="Gruppe"?" · Gruppe":""}</div>
       ${sAP(s) ? `<div class="tiny">${esc((s.instrumente||[]).join(", "))}</div>` : ""}
+      ${(s.ab && s.ab > today()) || s.ende ? `<div style="margin-top:4px">${s.ab && s.ab > today() ? `<span class="badge b-gr">Beginnt am ${fmt(s.ab, 1)}</span> ` : ""}${s.ende ? `<span class="badge b-gr">Letzter Tag ${fmt(s.ende, 1)}</span>` : ""}</div>` : ""}
       ${s.typ==="Gruppe" ? gList(s) : ""}
       ${feat("lp") && !keKurz(s) ? `<div class="bar" style="margin:8px 0 3px"><i style="width:${p.pct}%"></i></div>` : ""}
       <div class="small muted num" ${feat("lp") && !keKurz(s) ? "" : 'style="margin-top:8px"'}>${feat("lp") ? (keKurz(s) ? `Lehrplan: ${esc(keSum(s))} · ` : `Lehrplan ${p.pct} % (${p.done}/${p.total}) · `) : ""}Präsenz ${a.n?a.a+"/"+a.n:"–"}${a.u?` · <span style="color:var(--da)">${a.u} unentsch.</span>`:""}</div>
@@ -3059,7 +3080,8 @@ function vDetail(id){
     ${!sAP(s) ? `<div><label for="sf-msStufe">Stufe</label><select id="sf-msStufe" data-sf="msStufe" data-rr>${MS_ST.map(k=>`<option value="${k}" ${sStufe(s)===k?"selected":""}>${k} · ${MS_NIV[k]}</option>`).join("")}</select></div>`
     : `<div><label for="sf-stufe">Förderstufe</label><select id="sf-stufe" data-sf="stufe" data-rr>${STUFEN.map(k=>`<option ${s.stufe===k?"selected":""}>${k}</option>`).join("")}</select></div>`}
     <div><label for="sf-seit">Unterricht seit</label><input id="sf-seit" data-sf="seit" value="${esc(s.seit)}" placeholder="2023"></div>
-    ${s.ab ? `<div><label for="sf-ab">Beginnt am</label><input id="sf-ab" type="date" data-sf="ab" value="${esc(s.ab)}"></div>` : ""}
+    <div><label for="sf-ab">Beginnt am</label><input id="sf-ab" type="date" data-sf="ab" value="${esc(s.ab)}">${s.ab ? "" : `<button class="ghost small" data-a="semAb">Neues Semester (${fmt(semStart())})</button>`}</div>
+    <div><label for="sf-ende">Letzter Tag</label><input id="sf-ende" type="date" data-sf="ende" value="${esc(s.ende)}">${s.ende ? "" : `<button class="ghost small" data-a="semEnde">Ende Semester (${fmt(iso(addDays(parse(semStart()), -1)))})</button>`}</div>
     ${s.typ==="Gruppe" && gHasOwn(s) ? "" : `<div><label for="sf-eltern">${s.typ==="Gruppe"?"Eltern (für alle)":"Eltern"}</label><input id="sf-eltern" data-sf="eltern" value="${esc(s.eltern)}"></div>
     ${(k => `<div><label for="sf-tel">Telefon${s.typ==="Gruppe"?" (für alle)":""}</label><input id="sf-tel" type="tel" data-sf="tel" value="${esc(k.tel)}" placeholder="079 123 45 67"></div>
     <div><label for="sf-mail">E-Mail${s.typ==="Gruppe"?" (für alle)":""}</label><input id="sf-mail" type="email" data-sf="mail" value="${esc(k.mail)}" placeholder="name@mail.ch"></div>
@@ -3338,8 +3360,11 @@ document.addEventListener("click", ev => {
   const s = sid ? S(sid) : null;
   switch (a){
     case "wk": { const n = +b.dataset.n; weekStart = n ? addDays(weekStart, n) : monday(new Date());
-      if (n && sorted().some(s => !isFrei(s))) for (let k = 0; k < 12 && !weekList(weekStart).length; k++) weekStart = addDays(weekStart, n);
+      if (n && sorted().some(s => !isFrei(s))) for (let k = 0; k < 12 && !weekList(weekStart, false).length; k++) weekStart = addDays(weekStart, n);
       render(); break; }
+    case "mutTog": mutShow = !mutShow; if (susSel) susSel.clear(); try { localStorage.setItem("kb-mut", mutShow ? "1" : "0"); } catch(e) {} render(); break;
+    case "semAb": s.ab = semStart(); save(); render(); break;
+    case "semEnde": s.ende = iso(addDays(parse(semStart()), -1)); save(); render(); break;
     case "gowk": weekStart = monday(parse(b.dataset.d)); if (sid){ selSid = sid; selD = b.dataset.d; } break;
     case "freiAdd": freiF = {sid: selSid, d: "", z: null}; render(); window.scrollTo(0, 0); break;
     case "freiX": freiF = null; render(); break;
