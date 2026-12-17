@@ -979,7 +979,7 @@ function vDatenApp(){
     return;
   }
   app.innerHTML = `<h2>Einstellungen</h2>${rkCard()}<div class="grid set-g">${groups.map(([k, t, ic, sum, warn]) => `<a class="card set-t" href="#daten-${k}"><span class="set-i">${svg(ic)}</span><span class="set-x"><b>${t}</b><span class="small">${esc(sum)}</span>${warn ? `<span class="badge b-wa">${esc(warn)}</span>` : ""}</span><span class="set-c" aria-hidden="true">›</span></a>`).join("")}</div>
-  <p class="tiny" style="margin-top:20px">Klassenbuch · App-Version 2026.12.14-0858 · <a href="index.html#start">Startseite</a> · <a href="anleitung.html">Anleitung</a> · <a href="rechtliches.html" target="_blank" rel="noopener">Datenschutz und Nutzungsbedingungen</a></p>`;
+  <p class="tiny" style="margin-top:20px">Klassenbuch · App-Version 2026.12.17-1336 · <a href="index.html#start">Startseite</a> · <a href="anleitung.html">Anleitung</a> · <a href="rechtliches.html" target="_blank" rel="noopener">Datenschutz und Nutzungsbedingungen</a></p>`;
 }
 function acErr(e){
   const c = e && e.code;
@@ -1483,9 +1483,17 @@ function ubDoc(s){
     const u = l.ub || {}, r = (u.rec || []).filter(x => (x.files || []).length).map(x => ({id: x.id, t: x.t, mime: x.mime, dur: x.dur, f: x.files, k: x.k, ...(x.a ? {a: x.a} : {}), ...(x.b ? {b: x.b} : {})}));
     const p = (u.plan || []).filter(x => x.m > 0).map(x => ({m: x.m, t: x.t || ""}));
     return {d: l.datum, a: l.aufgaben || "", p, r};
-  }).filter(x => x.p.length || x.r.length || x.a.trim()).slice(0, 12);
-  L.forEach((x, i) => { if (i) x.a = ""; });   // Aufgaben nur aus der letzten Lektion
-  return {v: 1, n: ubVn(s), l: L};
+  }).filter(x => x.p.length || x.r.length || x.a.trim());
+  // Nichts verschwindet mit der neuen Woche: Was in der letzten Lektion fehlt (Plan, Aufnahmen, Aufgaben), bleibt vom letzten Mal stehen, bis etwas Neues kommt
+  const c = L[0];
+  if (c){
+    const alt = f => L.slice(1).find(f);
+    if (!c.p.length){ const x = alt(y => y.p.length); if (x) c.p = x.p; }
+    if (!c.a.trim()){ const x = alt(y => y.a.trim()); if (x) c.a = x.a; }
+    if (!c.r.length){ const x = alt(y => y.r.length); if (x){ c.r = x.r; x.r = []; } }   // verschoben, sonst stünden sie doppelt unter «Ältere Aufnahmen»
+  }
+  L.forEach((x, i) => { if (i) x.a = ""; });   // ältere Aufgaben nicht mitschicken
+  return {v: 1, n: ubVn(s), l: L.filter((x, i) => !i || x.p.length || x.r.length).slice(0, 12)};
 }
 async function ubTick(){
   if (!ubOn() || mode !== "app" || !(loaded.meta && loaded.lessons) || ubBusy || aboStop > Date.now()) return;
@@ -1634,11 +1642,12 @@ function ubEd(s, d, l){
       ${prevL && !plan.length ? `<button class="ghost small" data-ub="pPrev">Wie am ${fmt(prevL.datum, 1)}</button>` : ""}
       ${tpls.map(x => `<span class="chipw"><button class="chip" data-ub="tpl" data-v="${x.id}" title="Vorlage einfügen">${esc(x.n)}</button><button class="chip pen" data-ub="tplDel" data-v="${x.id}" aria-label="Vorlage ${esc(x.n)} löschen">×</button></span>`).join("")}
       ${plan.length ? `<button class="ghost small" data-ub="tplSave">Als Vorlage speichern</button>` : ""}</div>
+    ${prevL && !plan.length ? `<p class="tiny" style="margin:4px 0 0">Ohne neuen Plan bleibt der vom ${fmt(prevL.datum, 1)} auf der Übungsseite stehen.</p>` : ""}
     <div class="ub-h small">Link für ${vn}</div>
     ${ubLink === s.id && s.ub ? `<div class="ub-link"><div class="ub-qr">${ubQr(ubUrl(s))}</div><div style="min-width:0;flex:1">
         <input readonly value="${esc(ubUrl(s))}" onfocus="this.select()" aria-label="Link zur Übungsseite">
         <div class="row" style="margin-top:8px"><button class="small" data-ub="copy">Kopieren</button>${navigator.share ? `<button class="small" data-ub="share">Teilen</button>` : ""}<button class="small" data-ub="print">Drucken (A4)</button><a class="btn small ghost" href="${esc(ubUrl(s))}" target="_blank" rel="noopener">Ansehen</a><button class="ghost small" data-ub="new">Neuer Link</button><button class="ghost small del" data-ub="off">Seite löschen</button></div>
-        <p class="tiny" style="margin:8px 0 0">Ohne Login: Wer den Link kennt, sieht die Seite. Der Inhalt ist verschlüsselt, der Schlüssel steckt nur im Link. Die Seite zeigt den Vornamen, die Aufgaben, Übungspläne und Aufnahmen der letzten 12 Lektionen. ${esc(ubMsg)}</p></div></div>`
+        <p class="tiny" style="margin:8px 0 0">Ohne Login: Wer den Link kennt, sieht die Seite. Der Inhalt ist verschlüsselt, der Schlüssel steckt nur im Link. Die Seite zeigt den Vornamen, die Aufgaben, Übungspläne und Aufnahmen aus bis zu 12 Lektionen. Was du nicht neu erfasst, bleibt vom letzten Mal stehen. ${esc(ubMsg)}</p></div></div>`
       : `<div class="row"><button class="small" data-ub="link">${s.ub ? "Link und QR-Code zeigen" : "Link erstellen"}</button>${s.ub ? "" : `<span class="tiny">Der Link entsteht auch mit der ersten Aufnahme oder dem ersten Block.</span>`}</div>`}
   </div></details>`;
 }
